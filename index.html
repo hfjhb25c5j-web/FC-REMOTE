@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FC Remote">
+<meta name="theme-color" content="#0f1318">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>FC Remote</title>
+<style>
+:root{--bg:#0f1318;--card:#171d25;--line:#26303c;--ink:#eef2f6;--dim:#8d9aab;--gold:#f2b544;--green:#3ecf7a;--red:#ff6b6b;--blue:#5aa9ff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;overflow-x:clip}
+body{padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 84px)}
+h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.conn{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--dim)}.dot.on{background:var(--green)}.dot.off{background:var(--red)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.state{font-size:24px;font-weight:700}.sub{color:var(--dim);font-size:14px;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.grid div{background:#11161d;border-radius:10px;padding:8px 10px}.grid span{display:block;color:var(--dim);font-size:12px}.grid b{font-size:18px}
+.big{font-size:26px!important;color:var(--gold)}
+.btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+button{font:inherit;font-size:16px;color:var(--ink);background:#222b37;border:1px solid #334152;border-radius:12px;min-height:48px;padding:0 10px}
+button:active{transform:scale(.98)}
+.go{background:#1d6b42;border-color:#2a8a57}.stop{background:#6b2424;border-color:#8a3434}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.toggle{display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:15px}
+.sw{width:52px;height:30px;border-radius:15px;background:#334152;position:relative;border:0;min-height:0;padding:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:var(--gold)}.sw.on::after{left:25px}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#121820ee;border-top:1px solid var(--line);padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);backdrop-filter:blur(10px)}
+nav button{background:none;border:0;font-size:13px;color:var(--dim);min-height:50px}nav button.on{color:var(--gold)}
+.feed div{border-bottom:1px solid var(--line);padding:10px 0;white-space:pre-wrap;font-size:14px}.feed time{display:block;color:var(--dim);font-size:12px}
+.feed .buy{border-left:3px solid var(--green);padding-left:10px}.feed .failed{border-left:3px solid var(--red);padding-left:10px}
+.report{white-space:pre-wrap;font-size:14px}
+.cards div{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0}
+.cards small{color:var(--dim);display:block}
+input{font:inherit;font-size:16px;width:100%;background:#0c1015;color:var(--ink);border:1px solid #334152;border-radius:10px;padding:12px}
+.toast{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 78px);background:#232c38;border:1px solid #3a4a5e;border-radius:12px;padding:12px;font-size:15px;display:none}
+.muted{color:var(--dim);font-size:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>FC Remote</h1><div class="conn"><i class="dot" id="dot"></i><span id="conn">Connecting…</span></div></header>
+
+<section id="pair" hidden class="card">
+  <div class="state">Pair with your bot</div>
+  <p class="muted">In Telegram, send <b>/phone</b> to your bot and open the link it sends you on this iPhone. Or paste the link here:</p>
+  <input id="pairIn" placeholder="https://…#k=…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="btns" style="grid-template-columns:1fr"><button class="go" id="pairBtn">Connect</button></div>
+</section>
+
+<main id="app" hidden>
+  <section data-v="home">
+    <div class="card">
+      <div class="state" id="st">—</div>
+      <div class="sub" id="sub"></div>
+      <div class="grid">
+        <div><span>Profit today</span><b class="big" id="g-today">—</b></div>
+        <div><span>Expected (session)</span><b id="g-exp">—</b></div>
+        <div><span>Bought / missed</span><b id="g-bf">—</b></div>
+        <div><span>Searches · last hour</span><b id="g-s">—</b></div>
+        <div><span>Coins</span><b id="g-c">—</b></div>
+        <div><span>Run time</span><b id="g-t">—</b></div>
+      </div>
+      <div class="btns">
+        <button class="go" data-cmd="start">▶ Start</button>
+        <button data-cmd="pause">⏸ Pause</button>
+        <button class="stop" data-cmd="stop">⏹ Stop</button>
+      </div>
+      <div class="toggle"><span>🧪 Dry run (no buying)</span><button class="sw" id="dry" aria-label="Dry run"></button></div>
+      <div class="muted" id="upd" style="margin-top:10px"></div>
+    </div>
+    <div class="card"><div class="row"><b>Latest</b><span class="muted" id="feedN"></span></div><div class="feed" id="feedTop"></div></div>
+  </section>
+
+  <section data-v="feed" hidden><div class="card"><b>Activity</b><div class="feed" id="feed"></div></div></section>
+
+  <section data-v="cards" hidden>
+    <div class="card">
+      <div class="row"><b>Not sold yet</b><button id="refreshCards" style="min-height:38px">↻</button></div>
+      <p class="muted">Tap a card that sold to report its price.</p>
+      <div class="cards" id="cards"></div>
+      <div id="soldBox" hidden style="margin-top:12px">
+        <div id="soldName" style="font-weight:700;margin-bottom:8px"></div>
+        <input id="soldPrice" inputmode="decimal" placeholder="Sold for… e.g. 215000 or 2.15m">
+        <div class="btns" style="grid-template-columns:1fr 1fr"><button class="go" id="soldOk">Report sale</button><button id="soldX">Cancel</button></div>
+      </div>
+      <div class="btns" style="grid-template-columns:1fr"><button id="undo">↩ Undo last report</button></div>
+    </div>
+  </section>
+
+  <section data-v="report" hidden>
+    <div class="card">
+      <div class="btns" style="grid-template-columns:1fr 1fr;margin-top:0"><button data-cmd="today">📈 Today</button><button data-cmd="yesterday">Yesterday</button></div>
+      <div class="report" id="report" style="margin-top:12px"><span class="muted">Pick a day.</span></div>
+    </div>
+    <div class="card"><b>Pairing</b><p class="muted">This phone is paired. To pair a new phone (and cut this one off), send <b>/phone reset</b> in Telegram.</p><button id="unpair">Forget pairing on this phone</button></div>
+  </section>
+</main>
+
+<nav id="nav" hidden><button data-tab="home" class="on">🏠 Home</button><button data-tab="feed">📜 Activity</button><button data-tab="cards">📦 Cards</button><button data-tab="report">📈 Reports</button></nav>
+<div class="toast" id="toast"></div>
+<script src="crypto.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
