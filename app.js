@@ -85,7 +85,7 @@
   let postWorks = null;
   const publish = async (body) => {
     try {
-      const r = await fetch(RELAY + ctx.down + '/publish?message=' + encodeURIComponent(body) + '&t=' + Date.now());
+      const r = await fetch(RELAY + ctx.down + '/publish?message=' + encodeURIComponent(body), { cache: 'no-store' });
       if (r.ok || postWorks === false) return r;
     } catch (e) { if (postWorks === false) throw e; }
     const r = await fetch(RELAY + ctx.down, { method: 'POST', body });
