@@ -80,13 +80,25 @@
   };
 
   // ---------- outgoing ----------
+  // ntfy accepts a message as a plain GET (/<topic>/publish?message=…) — the same kind of request as the live
+  // stream, which works on iPhone. POST is the fallback.
+  let postWorks = null;
+  const publish = async (body) => {
+    try {
+      const r = await fetch(RELAY + ctx.down + '/publish?message=' + encodeURIComponent(body) + '&t=' + Date.now());
+      if (r.ok || postWorks === false) return r;
+    } catch (e) { if (postWorks === false) throw e; }
+    const r = await fetch(RELAY + ctx.down, { method: 'POST', body });
+    postWorks = r.ok;
+    return r;
+  };
   // one request at a time, with retries: a burst of taps (or a flaky mobile network) must not lose commands
   let queue = Promise.resolve();
   const post = async (body) => {
     let last;
     for (let i = 0; i < 4; i++) {
       try {
-        const r = await fetch(RELAY + ctx.down, { method: 'POST', body, cache: 'no-store' });
+        const r = await publish(body);
         if (r.ok) return;
         last = new Error(r.status === 429 ? 'relay busy (429)' : 'relay ' + r.status);
       } catch (e) { last = e; }
@@ -106,7 +118,7 @@
     if (!ctx) return;
     try {
       const body = await FCR.seal(ctx, { t: Date.now(), k: cmd, d: arg ?? null });
-      if (once) { const r = await fetch(RELAY + ctx.down, { method: 'POST', body, cache: 'no-store' }); if (!r.ok) throw new Error('relay ' + r.status); }
+      if (once) { const r = await publish(body); if (!r.ok) throw new Error('relay ' + r.status); }
       else await post(body);
       relayNote(true);
       if (!['hello', 'settings', 'blocked', 'players', 'open', 'stats', 'promos'].includes(cmd)) toast('Sent — the bot answers within ~10 seconds');
