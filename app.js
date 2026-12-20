@@ -42,6 +42,7 @@
       if (m.d.report != null) $('report').textContent = m.d.report || 'No data for that day.';
       if (m.d.cards) drawCards(m.d.cards);
       if (m.d.settings) drawSettings(m.d.settings);
+      if (m.d.stats) drawStats(m.d.stats);
       if (m.d.blocked) drawBlocked(m.d.blocked);
       if (m.d.players) drawPlayers(m.d.players);
     }
@@ -63,6 +64,7 @@
     es.onopen = () => conn('on', 'Connected');
     es.onmessage = (e) => { try { take(JSON.parse(e.data)); } catch { /* keepalive */ } };
     es.onerror = () => conn('off', 'Reconnecting…');
+    if (!window.helloAt) window.helloAt = Date.now();
     send('hello');
   };
 
@@ -72,7 +74,7 @@
     try {
       const r = await fetch(RELAY + ctx.down, { method: 'POST', body: await FCR.seal(ctx, { t: Date.now(), k: cmd, d: arg ?? null }) });
       if (!r.ok) throw new Error('relay ' + r.status);
-      if (!['hello', 'settings', 'blocked', 'players', 'open'].includes(cmd)) toast('Sent — the bot answers within ~10 seconds');
+      if (!['hello', 'settings', 'blocked', 'players', 'open', 'stats'].includes(cmd)) toast('Sent — the bot answers within ~10 seconds');
     } catch (e) { toast('Could not send: ' + e.message); }
   };
   document.addEventListener('click', (e) => {
@@ -83,6 +85,7 @@
       document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === t));
       document.querySelectorAll('[data-v]').forEach((s) => (s.hidden = s.dataset.v !== t.dataset.tab));
       if (t.dataset.tab === 'cards') send('open');
+      if (t.dataset.tab === 'report') send('stats');
       if (t.dataset.tab === 'settings') { send('settings'); setTimeout(() => send('blocked'), 1500); }
       scrollTo(0, 0);
     }
@@ -95,18 +98,29 @@
   let soldFor = null;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const drawCards = (list) => {
-    $('cards').innerHTML = list.length ? list.map((c) => `<div><span>${esc(c.n)}<small>bought ${fmt(c.b)}${c.l ? ' · listed ' + fmt(c.l) : ''}</small></span><button data-sold="${esc(c.id)}" data-name="${esc(c.n)}" data-l="${c.l || ''}" style="min-height:40px">Sold</button></div>`).join('') : '<p class="muted">Nothing open — every card is sold.</p>';
+    $('cards').innerHTML = list.length ? list.map((c) => `<div><span>${esc(c.n)}<small>bought ${fmt(c.b)}${c.l ? ' · listed ' + fmt(c.l) : ''}${c.f ? ' · FUT.GG ' + fmt(c.f) : ''}${c.h != null ? ' · ' + (c.h >= 24 ? Math.floor(c.h / 24) + 'd' : c.h + 'h') : ''}${c.h >= 12 ? ' ⚠️' : ''}</small></span><span class="acts"><button data-drop="${esc(c.id)}" data-name="${esc(c.n)}" data-f="${c.f || ''}" data-l="${c.l || ''}" style="min-height:40px">Price</button><button data-sold="${esc(c.id)}" data-name="${esc(c.n)}" data-l="${c.l || ''}" style="min-height:40px">Sold</button></span></div>`).join('') : '<p class="muted">Nothing open — every card is sold.</p>';
   };
+  let boxMode = 'sold';
   $('cards').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-drop]');
+    if (d) {
+      soldFor = d.dataset.drop; boxMode = 'drop';
+      $('soldName').textContent = d.dataset.name + ' — list it at:';
+      $('soldOk').textContent = 'List at this price';
+      $('soldPrice').value = d.dataset.f || d.dataset.l || '';
+      $('soldBox').hidden = false; $('soldPrice').focus();
+      return;
+    }
     const b = e.target.closest('[data-sold]');
     if (!b) return;
-    soldFor = b.dataset.sold;
-    $('soldName').textContent = b.dataset.name;
+    soldFor = b.dataset.sold; boxMode = 'sold';
+    $('soldName').textContent = b.dataset.name + ' — sold for?';
+    $('soldOk').textContent = 'Report sale';
     $('soldPrice').value = b.dataset.l || '';
     $('soldBox').hidden = false; $('soldPrice').focus();
   });
   const parsePrice = (s) => { const m = String(s).toLowerCase().replace(/[,\s]/g, '').match(/^(\d+(?:\.\d+)?)(k|m)?$/); return m ? Math.round(parseFloat(m[1]) * (m[2] === 'm' ? 1e6 : m[2] === 'k' ? 1e3 : 1)) : null; };
-  $('soldOk').onclick = () => { const p = parsePrice($('soldPrice').value); if (!p) return toast('Type the price, e.g. 215000 or 2.15m'); send('sold', { id: soldFor, price: p }); $('soldBox').hidden = true; };
+  $('soldOk').onclick = () => { const p = parsePrice($('soldPrice').value); if (!p) return toast('Type the price, e.g. 215000 or 2.15m'); send(boxMode === 'drop' ? 'drop' : 'sold', { id: soldFor, price: p }); $('soldBox').hidden = true; };
   $('soldX').onclick = () => ($('soldBox').hidden = true);
 
   // ---------- settings ----------
@@ -189,6 +203,26 @@
   $('pres').addEventListener('click', (e) => { const b = e.target.closest('[data-block]'); if (b) { send('block', { id: b.dataset.block, n: b.dataset.n }); b.replaceWith(Object.assign(document.createElement('span'), { className: 'muted', textContent: 'blocked' })); } });
   $('blocked').addEventListener('click', (e) => { const b = e.target.closest('[data-unblock]'); if (b) send('unblock', { id: b.dataset.unblock, n: b.dataset.n }); });
 
+  // ---------- stats ----------
+  const short = (n) => { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e6 ? (a / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : a >= 1e3 ? Math.round(a / 1e3) + 'K' : String(Math.round(a))); };
+  const drawStats = (st) => {
+    const days = st.days || [];
+    const max = Math.max(1, ...days.map((d) => Math.abs(d[4])));
+    const dn = (k) => new Date(k + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short' });
+    $('bars').innerHTML = days.length ? days.map((d) => `<div class="bar"><span>${dn(d[0])}</span><span><i class="${d[4] < 0 ? 'neg' : ''}" style="width:${Math.round((Math.abs(d[4]) / max) * 100)}%"></i></span><b>${d[4] ? (d[4] > 0 ? '+' : '') + short(d[4]) : '—'}</b></div>`).join('') : '<span class="muted">No data yet.</span>';
+    const sum = (i) => days.reduce((t, d) => t + d[i], 0);
+    const pva = st.pva;
+    $('tot').innerHTML = `<div><span>Real profit (7d)</span><b>${sgn(sum(4))}</b></div><div><span>Bought / sold (7d)</span><b>${sum(1)} / ${sum(2)}</b></div>` +
+      `<div><span>Real vs expected</span><b>${pva && pva.acc != null ? Math.round(pva.acc * 100) + '%' : '—'}</b></div>`;
+    const f = st.fn;
+    $('fn').innerHTML = f ? [['Searches', f.s], ['Results seen', f.r], ['Deals found', f.d], ['Buy tries', f.t], ['Bought', f.b + (f.dry ? ' (🧪 ' + f.dry + ')' : '')], ['Someone was faster', f.l + (f.lm ? ' · median ' + f.lm + 'ms' : '')], ['Other buy errors', f.e]]
+      .map(([a, b]) => `<div><span>${a}</span><b>${esc(b ?? '—')}</b></div>`).join('') +
+      (f.sk && f.sk.length ? '<div style="display:block"><span class="muted">Skipped deals: </span>' + f.sk.map(([k, v]) => esc(k) + ' ' + v).join(' · ') + '</div>' : '') +
+      (f.why ? `<p style="margin:10px 0 0">💡 ${esc(f.why)}</p>` : '') : '<span class="muted">No run yet.</span>';
+  };
+  $('reloadStats').onclick = () => send('stats');
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-limit]'); if (b) send('limit', b.dataset.limit); });
+
   // ---------- render ----------
   const LABEL = { running: '🟢 Running', paused: '⏸ Paused', idle: '⏹ Stopped' };
   const render = () => {
@@ -203,14 +237,22 @@
       $('g-c').textContent = fmt(s.coins);
       $('g-t').textContent = dur(s.elapsed);
       $('dry').classList.toggle('on', !!s.dry);
+      const la = s.limitAsk && Date.now() - s._t < 120000 ? s.limitAsk : null;
+      $('limitAsk').hidden = !la;
+      if (la) $('limitTxt').textContent = la.n + ' searches in the last hour (limit ' + la.lim + '). Waiting frees up ' + (la.until > Date.now() ? 'in ~' + Math.ceil((la.until - Date.now()) / 60000) + ' min' : 'soon') + '.';
       $('upd').textContent = 'Updated ' + ago(s._t) + (Date.now() - s._t > 120000 ? ' — the bot updates every 20 s while this app is open; if this stays old, the PC or the Web App tab may be off.' : '');
     } else $('st').textContent = 'Waiting for the bot…';
+    const helloAge = Date.now() - (window.helloAt || Date.now());
+    const silent = (!s || Date.now() - s._t > 180000) && helloAge > 45000;
+    $('offline').hidden = !silent;
+    if (silent) $('offline').innerHTML = '⚠️ <b>The bot is not answering</b>' + (s ? ' — last update ' + ago(s._t) : '') + '.<br><span class="muted">The PC may be off or asleep, the Web App tab closed or logged out, or the bot needs an update (⟳ in Opera).</span>';
     const row = (e) => `<div class="${esc(e.e || '')}"><time>${new Date(e.t).toLocaleString()}</time>${esc(e.text)}</div>`;
     $('feed').innerHTML = events.length ? events.map(row).join('') : '<p class="muted">No activity yet.</p>';
     $('feedTop').innerHTML = events.length ? events.slice(0, 3).map(row).join('') : '<p class="muted">No activity yet.</p>';
     $('feedN').textContent = events.length ? events.length + ' saved' : '';
   };
-  setInterval(() => { render(); if (ctx && !document.hidden) send('hello'); }, 60000);
+  setInterval(() => { if (ctx && !document.hidden) send('hello'); }, 60000);
+  setInterval(render, 10000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) connect(); });
 
   // ---------- boot ----------
