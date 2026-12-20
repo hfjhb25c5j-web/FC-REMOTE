@@ -56,27 +56,51 @@
       for (const l of lines) { try { await take(JSON.parse(l)); } catch { /* skip */ } }
     } catch { /* offline */ }
   };
+  let esRetry = 0, esT = null;
+  const openStream = () => {
+    clearTimeout(esT);
+    if (es) es.close();
+    es = new EventSource(RELAY + ctx.up + '/sse' + (lastId ? '?since=' + lastId : ''));
+    es.onopen = () => { esRetry = 0; conn('on', 'Connected'); };
+    es.onmessage = (e) => { try { take(JSON.parse(e.data)); } catch { /* keepalive */ } };
+    es.onerror = () => {
+      es.close(); es = null;
+      const wait = [3, 8, 20, 45, 90][Math.min(esRetry++, 4)] * 1000;
+      conn('off', 'Reconnecting in ' + Math.round(wait / 1000) + 's…');
+      esT = setTimeout(() => { if (!document.hidden) backfill().then(openStream); }, wait);
+    };
+  };
   const connect = async () => {
     if (!ctx) return;
     conn('', 'Connecting…');
     await backfill();
-    if (es) es.close();
-    es = new EventSource(RELAY + ctx.up + '/sse' + (lastId ? '?since=' + lastId : ''));
-    es.onopen = () => conn('on', 'Connected');
-    es.onmessage = (e) => { try { take(JSON.parse(e.data)); } catch { /* keepalive */ } };
-    es.onerror = () => conn('off', 'Reconnecting…');
+    openStream();
     if (!window.helloAt) window.helloAt = Date.now();
     send('hello');
   };
 
   // ---------- outgoing ----------
-  const send = async (cmd, arg) => {
+  // one request at a time, with retries: a burst of taps (or a flaky mobile network) must not lose commands
+  let queue = Promise.resolve();
+  const post = async (body) => {
+    let last;
+    for (let i = 0; i < 4; i++) {
+      try {
+        const r = await fetch(RELAY + ctx.down, { method: 'POST', body, cache: 'no-store' });
+        if (r.ok) return;
+        last = new Error(r.status === 429 ? 'relay busy (429)' : 'relay ' + r.status);
+      } catch (e) { last = e; }
+      await new Promise((res) => setTimeout(res, [1500, 4000, 9000][i] || 0));
+    }
+    throw last;
+  };
+  const send = (cmd, arg) => (queue = queue.then(() => sendNow(cmd, arg)).catch(() => {}));
+  const sendNow = async (cmd, arg) => {
     if (!ctx) return;
     try {
-      const r = await fetch(RELAY + ctx.down, { method: 'POST', body: await FCR.seal(ctx, { t: Date.now(), k: cmd, d: arg ?? null }) });
-      if (!r.ok) throw new Error('relay ' + r.status);
+      await post(await FCR.seal(ctx, { t: Date.now(), k: cmd, d: arg ?? null }));
       if (!['hello', 'settings', 'blocked', 'players', 'open', 'stats', 'promos'].includes(cmd)) toast('Sent — the bot answers within ~10 seconds');
-    } catch (e) { toast('Could not send: ' + e.message); }
+    } catch (e) { if (cmd !== 'hello') toast('Could not reach the relay (' + (e && e.message || 'network') + ') — check the internet and try again'); }
   };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cmd]');
@@ -87,7 +111,7 @@
       document.querySelectorAll('[data-v]').forEach((s) => (s.hidden = s.dataset.v !== t.dataset.tab));
       if (t.dataset.tab === 'cards') send('open');
       if (t.dataset.tab === 'report') send('stats');
-      if (t.dataset.tab === 'settings') { send('settings'); setTimeout(() => send('promos', {}), 1200); setTimeout(() => send('blocked'), 2400); }
+      if (t.dataset.tab === 'settings') { send('settings'); send('promos', {}); send('blocked'); }
       scrollTo(0, 0);
     }
   });
@@ -196,7 +220,7 @@
   });
   $('speeds').addEventListener('click', (e) => { const b = e.target.closest('[data-speed]'); if (b) send('speed', b.dataset.speed); });
   $('presets').addEventListener('click', (e) => { const b = e.target.closest('[data-preset]'); if (b) send('preset', { id: b.dataset.preset, a: b.dataset.a !== '1' }); });
-  $('reloadSet').onclick = () => { send('settings'); setTimeout(() => send('promos', { q: $('prQ').value }), 1200); setTimeout(() => send('blocked'), 2400); };
+  $('reloadSet').onclick = () => { send('settings'); send('promos', { q: $('prQ').value }); send('blocked'); };
   // players
   const drawBlocked = (list) => { $('blocked').innerHTML = list.length ? list.map((p) => `<div><span>${esc(p.n)}</span><button data-unblock="${esc(p.id)}" data-n="${esc(p.n)}" style="min-height:38px">Unblock</button></div>`).join('') : '<span class="muted">Nobody is blocked.</span>'; };
   const drawPlayers = (list) => { $('pres').innerHTML = list.length ? list.map((p) => `<div><span>${esc(p.n)} ${p.r || ''}<small>${esc(p.pr || '')}${p.p ? ' · ' + fmt(p.p) : ''}</small></span>${p.x ? '<span class="muted">blocked</span>' : `<button data-block="${esc(p.id)}" data-n="${esc(p.n + (p.r ? ' ' + p.r : ''))}" style="min-height:38px">Block</button>`}</div>`).join('') : '<span class="muted">No card with that name in what the bot has seen yet.</span>'; };
