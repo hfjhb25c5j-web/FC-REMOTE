@@ -65,7 +65,7 @@ select{font:inherit;font-size:16px;background:#0c1015;color:var(--ink);border:1p
 </style>
 </head>
 <body>
-<header><h1>FC Remote <small style="font-size:12px;color:var(--dim);font-weight:400">v6</small></h1><div class="conn"><i class="dot" id="dot"></i><span id="conn">Connecting…</span></div></header>
+<header><h1>FC Remote <small style="font-size:12px;color:var(--dim);font-weight:400">v7</small></h1><div class="conn"><i class="dot" id="dot"></i><span id="conn">Connecting…</span></div></header>
 
 <section id="pair" hidden class="card">
   <div class="state">Pair with your bot</div>
@@ -163,7 +163,18 @@ select{font:inherit;font-size:16px;background:#0c1015;color:var(--ink);border:1p
 
 <nav id="nav" hidden><button data-tab="home" class="on">🏠 Home</button><button data-tab="feed">📜 Activity</button><button data-tab="cards">📦 Cards</button><button data-tab="report">📈 Reports</button><button data-tab="settings">⚙️ Settings</button></nav>
 <div class="toast" id="toast"></div>
-<script src="crypto.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script>
+// self-update: GitHub Pages and iOS keep old copies for a while. If the published version is newer than this one,
+// reload once from a fresh URL (the pairing key in the #hash is kept).
+(function () {
+  var V = 7;
+  fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    var n = parseInt(t, 10);
+    if (n > V && sessionStorage.getItem('fcr.upd') !== String(n)) { sessionStorage.setItem('fcr.upd', String(n)); location.replace(location.pathname + '?v=' + n + location.hash); }
+  }).catch(function () {});
+})();
+</script>
+<script src="crypto.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
