@@ -41,6 +41,9 @@
       if (m.d.text) toast(m.d.text);
       if (m.d.report != null) $('report').textContent = m.d.report || 'No data for that day.';
       if (m.d.cards) drawCards(m.d.cards);
+      if (m.d.settings) drawSettings(m.d.settings);
+      if (m.d.blocked) drawBlocked(m.d.blocked);
+      if (m.d.players) drawPlayers(m.d.players);
     }
     render();
   };
@@ -69,7 +72,7 @@
     try {
       const r = await fetch(RELAY + ctx.down, { method: 'POST', body: await FCR.seal(ctx, { t: Date.now(), k: cmd, d: arg ?? null }) });
       if (!r.ok) throw new Error('relay ' + r.status);
-      if (cmd !== 'hello') toast('Sent — the bot answers within ~10 seconds');
+      if (!['hello', 'settings', 'blocked', 'players', 'open'].includes(cmd)) toast('Sent — the bot answers within ~10 seconds');
     } catch (e) { toast('Could not send: ' + e.message); }
   };
   document.addEventListener('click', (e) => {
@@ -80,6 +83,7 @@
       document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === t));
       document.querySelectorAll('[data-v]').forEach((s) => (s.hidden = s.dataset.v !== t.dataset.tab));
       if (t.dataset.tab === 'cards') send('open');
+      if (t.dataset.tab === 'settings') { send('settings'); setTimeout(() => send('blocked'), 1500); }
       scrollTo(0, 0);
     }
   });
@@ -104,6 +108,86 @@
   const parsePrice = (s) => { const m = String(s).toLowerCase().replace(/[,\s]/g, '').match(/^(\d+(?:\.\d+)?)(k|m)?$/); return m ? Math.round(parseFloat(m[1]) * (m[2] === 'm' ? 1e6 : m[2] === 'k' ? 1e3 : 1)) : null; };
   $('soldOk').onclick = () => { const p = parsePrice($('soldPrice').value); if (!p) return toast('Type the price, e.g. 215000 or 2.15m'); send('sold', { id: soldFor, price: p }); $('soldBox').hidden = true; };
   $('soldX').onclick = () => ($('soldBox').hidden = true);
+
+  // ---------- settings ----------
+  // [path, label, type, hint]; the bot checks every value again before saving it
+  const FORM = [
+    ['Search', [
+      ['search.minBuyOverride', 'Search from (min Buy Now)', 'num', '0 = use the filter set'],
+      ['search.maxBuyOverride', 'Search up to (max Buy Now)', 'num', '0 = use the filter set'],
+      ['search.maxPages', 'Max pages per search', 'num'],
+    ]],
+    ['Buying', [
+      ['buy.minPct', 'Min % under market', 'num'],
+      ['buy.colors.red.minProfit', '🔴 Min profit (red)', 'num'], ['buy.colors.purple.minProfit', '🟣 Min profit (purple)', 'num'],
+      ['buy.colors.orange.minProfit', '🟠 Min profit (orange)', 'num'], ['buy.colors.green.minProfit', '🟢 Min profit (green)', 'num'],
+      ['buy.maxPriceAll', 'Max buy price (all colors)', 'num'],
+      ['buy.holoMode', 'HOLO cards', 'sel', '', [['base', 'Skip HOLO'], ['all', 'Buy both'], ['holo', 'Only HOLO']]],
+      ['buy.crash.enabled', 'Market-crash mode', 'bool'],
+    ]],
+    ['Run & safety', [
+      ['run.searchDelay', 'Wait between searches (sec)', 'range'], ['run.searchesPerCycle', 'Searches per cycle', 'range'],
+      ['run.cyclePause', 'Pause between cycles (sec)', 'range'], ['run.hourlyLimit', 'Max searches per hour', 'num'],
+      ['run.maxSearches', 'Max searches per run', 'num', '0 = no limit'], ['run.durationMin', 'Run length (min)', 'num', '0 = no limit'],
+      ['run.stopAtCoins', 'Stop when coins ≤', 'num', '0 = off'], ['run.breaks.enabled', 'Random longer breaks', 'bool'],
+      ['run.schedule.enabled', 'Run hours', 'bool'], ['run.schedule.windows', 'Run hours windows', 'text', 'e.g. 18:00-01:00'],
+    ]],
+    ['Selling', [
+      ['sell.enabled', 'Auto-sell', 'bool'],
+      ['sell.mode', 'Sell price', 'sel', '', [['market', 'Market (lowest)'], ['quick', 'Quick'], ['min', 'FUT.GG min'], ['avg', 'FUT.GG average'], ['max', 'FUT.GG max'], ['transferOnly', 'Transfer list only']]],
+      ['sell.durationH', 'Listing length', 'sel', '', [[1, '1 hour'], [3, '3 hours'], [6, '6 hours'], [12, '12 hours'], [24, '24 hours'], [72, '3 days']]],
+      ['sell.relist', 'Relist unsold', 'bool'], ['sell.neverAtLoss', 'Never sell at a loss', 'bool'], ['sell.tlReserve', 'Keep free transfer-list slots', 'num'],
+    ]],
+    ['Telegram notifications', [
+      ['notify.events.buy', 'Buys', 'bool'], ['notify.events.failed', 'Misses', 'bool'], ['notify.events.sold', 'Sales', 'bool'], ['notify.events.listed', 'Listings', 'bool'],
+    ]],
+    ['Prices', [['prices.platform', 'Platform', 'sel', '', [['ps5', 'Console'], ['pc', 'PC']]]]],
+  ];
+  let curSet = null;
+  const num = (v) => (Number.isFinite(+v) ? String(v) : '');
+  const drawSettings = (st) => {
+    curSet = st;
+    const v = st.v || {};
+    $('speedNow').textContent = st.speed === 'custom' ? 'Custom' : '';
+    document.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', b.dataset.speed === st.speed));
+    $('presets').innerHTML = (st.presets || []).length ? st.presets.map((p) => `<button data-preset="${esc(p.id)}" data-a="${p.a ? 1 : 0}" class="${p.a ? 'on' : ''}">${esc(p.n || 'Filter')}</button>`).join('') : '<span class="muted">No saved filter sets — the bot uses the filters on its screen.</span>';
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#setForm')) return; // don't redraw under the finger
+    $('setForm').innerHTML = FORM.map(([g, fields]) => `<h3>${esc(g)}</h3>` + fields.map(([p, l, t, hint, opts]) => {
+      const val = v[p];
+      let input;
+      if (t === 'bool') input = `<button class="sw ${val ? 'on' : ''}" data-p="${p}" data-t="bool"></button>`;
+      else if (t === 'sel') input = `<select data-p="${p}" data-t="sel">${opts.map(([o, n]) => `<option value="${esc(o)}" ${String(o) === String(val) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+      else if (t === 'range') input = `<span class="rg"><input data-p="${p}" data-t="range" data-i="0" inputmode="decimal" value="${num(val && val[0])}"><input data-p="${p}" data-t="range" data-i="1" inputmode="decimal" value="${num(val && val[1])}"></span>`;
+      else if (t === 'text') input = `<input data-p="${p}" data-t="text" value="${esc(val ?? '')}" autocapitalize="off">`;
+      else input = `<input data-p="${p}" data-t="num" inputmode="decimal" value="${num(val)}">`;
+      return `<div class="f"><label>${esc(l)}${hint ? `<small>${esc(hint)}</small>` : ''}</label>${input}</div>`;
+    }).join('')).join('');
+  };
+  const pnum = (x) => { const m = String(x).toLowerCase().replace(/[,\s]/g, '').match(/^(\d+(?:\.\d+)?)(k|m)?$/); return m ? parseFloat(m[1]) * (m[2] === 'm' ? 1e6 : m[2] === 'k' ? 1e3 : 1) : NaN; };
+  $('setForm').addEventListener('click', (e) => { const b = e.target.closest('[data-t=bool]'); if (b) { b.classList.toggle('on'); send('set', { p: b.dataset.p, v: b.classList.contains('on') }); } });
+  $('setForm').addEventListener('change', (e) => {
+    const el = e.target.closest('[data-p]'); if (!el) return;
+    const p = el.dataset.p, t = el.dataset.t;
+    if (t === 'sel') return send('set', { p, v: el.value });
+    if (t === 'text') return send('set', { p, v: el.value });
+    if (t === 'range') {
+      const [a, b] = [...el.parentElement.querySelectorAll('input')].map((i) => pnum(i.value));
+      if (!(a >= 0 && b >= 0)) return toast('Type two numbers');
+      return send('set', { p, v: [a, b] });
+    }
+    const n = pnum(el.value); if (!(n >= 0)) return toast('Type a number, e.g. 25000 or 25k');
+    send('set', { p, v: n });
+  });
+  $('speeds').addEventListener('click', (e) => { const b = e.target.closest('[data-speed]'); if (b) send('speed', b.dataset.speed); });
+  $('presets').addEventListener('click', (e) => { const b = e.target.closest('[data-preset]'); if (b) send('preset', { id: b.dataset.preset, a: b.dataset.a !== '1' }); });
+  $('reloadSet').onclick = () => { send('settings'); setTimeout(() => send('blocked'), 1500); };
+  // players
+  const drawBlocked = (list) => { $('blocked').innerHTML = list.length ? list.map((p) => `<div><span>${esc(p.n)}</span><button data-unblock="${esc(p.id)}" data-n="${esc(p.n)}" style="min-height:38px">Unblock</button></div>`).join('') : '<span class="muted">Nobody is blocked.</span>'; };
+  const drawPlayers = (list) => { $('pres').innerHTML = list.length ? list.map((p) => `<div><span>${esc(p.n)} ${p.r || ''}<small>${esc(p.pr || '')}${p.p ? ' · ' + fmt(p.p) : ''}</small></span>${p.x ? '<span class="muted">blocked</span>' : `<button data-block="${esc(p.id)}" data-n="${esc(p.n + (p.r ? ' ' + p.r : ''))}" style="min-height:38px">Block</button>`}</div>`).join('') : '<span class="muted">No card with that name in what the bot has seen yet.</span>'; };
+  let pqT = null;
+  $('pq').addEventListener('input', () => { clearTimeout(pqT); const q = $('pq').value.trim(); if (q.length < 2) { $('pres').innerHTML = ''; return; } pqT = setTimeout(() => { $('pres').innerHTML = '<span class="muted">Searching…</span>'; send('players', q); }, 700); });
+  $('pres').addEventListener('click', (e) => { const b = e.target.closest('[data-block]'); if (b) { send('block', { id: b.dataset.block, n: b.dataset.n }); b.replaceWith(Object.assign(document.createElement('span'), { className: 'muted', textContent: 'blocked' })); } });
+  $('blocked').addEventListener('click', (e) => { const b = e.target.closest('[data-unblock]'); if (b) send('unblock', { id: b.dataset.unblock, n: b.dataset.n }); });
 
   // ---------- render ----------
   const LABEL = { running: '🟢 Running', paused: '⏸ Paused', idle: '⏹ Stopped' };
