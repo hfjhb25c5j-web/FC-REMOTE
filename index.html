@@ -65,7 +65,7 @@ select{font:inherit;font-size:16px;background:#0c1015;color:var(--ink);border:1p
 </style>
 </head>
 <body>
-<header><h1>FC Remote <small style="font-size:12px;color:var(--dim);font-weight:400">v7</small></h1><div class="conn"><i class="dot" id="dot"></i><span id="conn">Connecting…</span></div></header>
+<header><h1>FC Remote <small style="font-size:12px;color:var(--dim);font-weight:400">v8</small></h1><div class="conn"><i class="dot" id="dot"></i><span id="conn">Connecting…</span></div></header>
 
 <section id="pair" hidden class="card">
   <div class="state">Pair with your bot</div>
@@ -96,7 +96,7 @@ select{font:inherit;font-size:16px;background:#0c1015;color:var(--ink);border:1p
         <button class="stop" data-cmd="stop">⏹ Stop</button>
       </div>
       <div class="toggle"><span>🧪 Dry run (no buying)</span><button class="sw" id="dry" aria-label="Dry run"></button></div>
-      <div class="muted" id="upd" style="margin-top:10px"></div>
+      <div class="muted" id="upd" style="margin-top:10px"></div><div class="muted" id="relay" style="color:var(--red)"></div>
     </div>
     <div class="card"><b>🌐 EA Web App</b>
       <p class="muted">Opens the real Web App on this phone. ⚠️ EA allows one Web App at a time: logging in here logs the PC out, and the bot stops until you log in again on the PC.</p>
@@ -167,14 +167,14 @@ select{font:inherit;font-size:16px;background:#0c1015;color:var(--ink);border:1p
 // self-update: GitHub Pages and iOS keep old copies for a while. If the published version is newer than this one,
 // reload once from a fresh URL (the pairing key in the #hash is kept).
 (function () {
-  var V = 7;
+  var V = 8;
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
     var n = parseInt(t, 10);
     if (n > V && sessionStorage.getItem('fcr.upd') !== String(n)) { sessionStorage.setItem('fcr.upd', String(n)); location.replace(location.pathname + '?v=' + n + location.hash); }
   }).catch(function () {});
 })();
 </script>
-<script src="crypto.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="crypto.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

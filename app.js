@@ -94,13 +94,23 @@
     }
     throw last;
   };
-  const send = (cmd, arg) => (queue = queue.then(() => sendNow(cmd, arg)).catch(() => {}));
-  const sendNow = async (cmd, arg) => {
+  // reads and the keep-alive never wait in line and are tried once; a tap gets instant feedback
+  const READS = ['hello', 'settings', 'blocked', 'players', 'open', 'stats', 'promos'];
+  const send = (cmd, arg) => {
+    if (READS.includes(cmd)) return sendNow(cmd, arg, true);
+    toast('Sending…');
+    return (queue = queue.then(() => sendNow(cmd, arg)).catch(() => {}));
+  };
+  const relayNote = (ok, why) => { const el = $('relay'); if (el) el.textContent = ok ? '' : 'Relay: ' + why; };
+  const sendNow = async (cmd, arg, once) => {
     if (!ctx) return;
     try {
-      await post(await FCR.seal(ctx, { t: Date.now(), k: cmd, d: arg ?? null }));
+      const body = await FCR.seal(ctx, { t: Date.now(), k: cmd, d: arg ?? null });
+      if (once) { const r = await fetch(RELAY + ctx.down, { method: 'POST', body, cache: 'no-store' }); if (!r.ok) throw new Error('relay ' + r.status); }
+      else await post(body);
+      relayNote(true);
       if (!['hello', 'settings', 'blocked', 'players', 'open', 'stats', 'promos'].includes(cmd)) toast('Sent — the bot answers within ~10 seconds');
-    } catch (e) { if (cmd !== 'hello') toast('Could not reach the relay (' + (e && e.message || 'network') + ') — check the internet and try again'); }
+    } catch (e) { relayNote(false, (e && e.message) || 'network error'); if (!once) toast('Could not reach the relay (' + ((e && e.message) || 'network') + ') — check the internet and try again'); }
   };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cmd]');
