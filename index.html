@@ -65,7 +65,7 @@ select{font:inherit;font-size:16px;background:#0c1015;color:var(--ink);border:1p
 </style>
 </head>
 <body>
-<header><h1>FC Remote <small style="font-size:12px;color:var(--dim);font-weight:400">v4</small></h1><div class="conn"><i class="dot" id="dot"></i><span id="conn">Connecting…</span></div></header>
+<header><h1>FC Remote <small style="font-size:12px;color:var(--dim);font-weight:400">v5</small></h1><div class="conn"><i class="dot" id="dot"></i><span id="conn">Connecting…</span></div></header>
 
 <section id="pair" hidden class="card">
   <div class="state">Pair with your bot</div>
@@ -98,6 +98,10 @@ select{font:inherit;font-size:16px;background:#0c1015;color:var(--ink);border:1p
       <div class="toggle"><span>🧪 Dry run (no buying)</span><button class="sw" id="dry" aria-label="Dry run"></button></div>
       <div class="muted" id="upd" style="margin-top:10px"></div>
     </div>
+    <div class="card"><b>🌐 EA Web App</b>
+      <p class="muted">Opens the real Web App on this phone. ⚠️ EA allows one Web App at a time: logging in here logs the PC out, and the bot stops until you log in again on the PC.</p>
+      <div class="btns" style="grid-template-columns:1fr"><button id="openEa">Open the Web App on this phone</button></div>
+    </div>
     <div class="card"><div class="row"><b>Latest</b><span class="muted" id="feedN"></span></div><div class="feed" id="feedTop"></div></div>
   </section>
 
@@ -129,6 +133,18 @@ select{font:inherit;font-size:16px;background:#0c1015;color:var(--ink);border:1p
   </section>
 
   <section data-v="settings" hidden>
+    <div class="card"><b>💰 Coin range</b><p class="muted">The Buy Now price range the bot searches in. Empty or 0 = the range in the filter set.</p>
+      <div class="row" style="gap:10px"><input id="rMin" inputmode="decimal" placeholder="From, e.g. 20k"><span class="muted">–</span><input id="rMax" inputmode="decimal" placeholder="To, e.g. 200k"></div>
+      <div class="chips" style="margin-top:10px" id="rChips"><button data-r="10000-50000">10K–50K</button><button data-r="50000-200000">50K–200K</button><button data-r="200000-1000000">200K–1M</button><button data-r="1000000-15000000">1M+</button><button data-r="0-0">Filter set</button></div>
+      <div class="btns" style="grid-template-columns:1fr"><button class="go" id="rSave">Save range</button></div>
+    </div>
+    <div class="card"><div class="row"><b>🎴 Promos</b><button class="sw" id="prOn" aria-label="Bot promos"></button></div>
+      <p class="muted" id="prNote">When on, the bot searches only the promos picked here.</p>
+      <div class="chips" id="prSel"></div>
+      <div class="toggle"><span>🔄 Rotation (one promo per cycle)</span><button class="sw" id="prRot" aria-label="Rotation"></button></div>
+      <input id="prQ" placeholder="Search promo… e.g. TOTW, Icon" autocomplete="off" autocapitalize="off" style="margin-top:12px">
+      <div class="chips" id="prList" style="margin-top:10px"><span class="muted">Loading…</span></div>
+    </div>
     <div class="card"><div class="row"><b>Speed</b><button id="reloadSet" style="min-height:38px">↻</button></div>
       <div class="chips" id="speeds" style="margin-top:10px"><button data-speed="safe">🐢 Safe</button><button data-speed="fast">⚡ Fast</button><span class="muted" id="speedNow" style="align-self:center"></span></div>
     </div>
@@ -147,7 +163,7 @@ select{font:inherit;font-size:16px;background:#0c1015;color:var(--ink);border:1p
 
 <nav id="nav" hidden><button data-tab="home" class="on">🏠 Home</button><button data-tab="feed">📜 Activity</button><button data-tab="cards">📦 Cards</button><button data-tab="report">📈 Reports</button><button data-tab="settings">⚙️ Settings</button></nav>
 <div class="toast" id="toast"></div>
-<script src="crypto.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="crypto.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

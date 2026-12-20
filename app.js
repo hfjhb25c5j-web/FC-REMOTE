@@ -43,6 +43,7 @@
       if (m.d.cards) drawCards(m.d.cards);
       if (m.d.settings) drawSettings(m.d.settings);
       if (m.d.stats) drawStats(m.d.stats);
+      if (m.d.promos) drawPromos(m.d.promos);
       if (m.d.blocked) drawBlocked(m.d.blocked);
       if (m.d.players) drawPlayers(m.d.players);
     }
@@ -74,7 +75,7 @@
     try {
       const r = await fetch(RELAY + ctx.down, { method: 'POST', body: await FCR.seal(ctx, { t: Date.now(), k: cmd, d: arg ?? null }) });
       if (!r.ok) throw new Error('relay ' + r.status);
-      if (!['hello', 'settings', 'blocked', 'players', 'open', 'stats'].includes(cmd)) toast('Sent — the bot answers within ~10 seconds');
+      if (!['hello', 'settings', 'blocked', 'players', 'open', 'stats', 'promos'].includes(cmd)) toast('Sent — the bot answers within ~10 seconds');
     } catch (e) { toast('Could not send: ' + e.message); }
   };
   document.addEventListener('click', (e) => {
@@ -86,7 +87,7 @@
       document.querySelectorAll('[data-v]').forEach((s) => (s.hidden = s.dataset.v !== t.dataset.tab));
       if (t.dataset.tab === 'cards') send('open');
       if (t.dataset.tab === 'report') send('stats');
-      if (t.dataset.tab === 'settings') { send('settings'); setTimeout(() => send('blocked'), 1500); }
+      if (t.dataset.tab === 'settings') { send('settings'); setTimeout(() => send('promos', {}), 1200); setTimeout(() => send('blocked'), 2400); }
       scrollTo(0, 0);
     }
   });
@@ -163,6 +164,7 @@
     curSet = st;
     const v = st.v || {};
     $('speedNow').textContent = st.speed === 'custom' ? 'Custom' : '';
+    if (document.activeElement !== $('rMin') && document.activeElement !== $('rMax')) { $('rMin').value = v['search.minBuyOverride'] ? short(v['search.minBuyOverride']) : ''; $('rMax').value = v['search.maxBuyOverride'] ? short(v['search.maxBuyOverride']) : ''; }
     document.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', b.dataset.speed === st.speed));
     $('presets').innerHTML = (st.presets || []).length ? st.presets.map((p) => `<button data-preset="${esc(p.id)}" data-a="${p.a ? 1 : 0}" class="${p.a ? 'on' : ''}">${esc(p.n || 'Filter')}</button>`).join('') : '<span class="muted">No saved filter sets — the bot uses the filters on its screen.</span>';
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#setForm')) return; // don't redraw under the finger
@@ -194,7 +196,7 @@
   });
   $('speeds').addEventListener('click', (e) => { const b = e.target.closest('[data-speed]'); if (b) send('speed', b.dataset.speed); });
   $('presets').addEventListener('click', (e) => { const b = e.target.closest('[data-preset]'); if (b) send('preset', { id: b.dataset.preset, a: b.dataset.a !== '1' }); });
-  $('reloadSet').onclick = () => { send('settings'); setTimeout(() => send('blocked'), 1500); };
+  $('reloadSet').onclick = () => { send('settings'); setTimeout(() => send('promos', { q: $('prQ').value }), 1200); setTimeout(() => send('blocked'), 2400); };
   // players
   const drawBlocked = (list) => { $('blocked').innerHTML = list.length ? list.map((p) => `<div><span>${esc(p.n)}</span><button data-unblock="${esc(p.id)}" data-n="${esc(p.n)}" style="min-height:38px">Unblock</button></div>`).join('') : '<span class="muted">Nobody is blocked.</span>'; };
   const drawPlayers = (list) => { $('pres').innerHTML = list.length ? list.map((p) => `<div><span>${esc(p.n)} ${p.r || ''}<small>${esc(p.pr || '')}${p.p ? ' · ' + fmt(p.p) : ''}</small></span>${p.x ? '<span class="muted">blocked</span>' : `<button data-block="${esc(p.id)}" data-n="${esc(p.n + (p.r ? ' ' + p.r : ''))}" style="min-height:38px">Block</button>`}</div>`).join('') : '<span class="muted">No card with that name in what the bot has seen yet.</span>'; };
@@ -202,6 +204,41 @@
   $('pq').addEventListener('input', () => { clearTimeout(pqT); const q = $('pq').value.trim(); if (q.length < 2) { $('pres').innerHTML = ''; return; } pqT = setTimeout(() => { $('pres').innerHTML = '<span class="muted">Searching…</span>'; send('players', q); }, 700); });
   $('pres').addEventListener('click', (e) => { const b = e.target.closest('[data-block]'); if (b) { send('block', { id: b.dataset.block, n: b.dataset.n }); b.replaceWith(Object.assign(document.createElement('span'), { className: 'muted', textContent: 'blocked' })); } });
   $('blocked').addEventListener('click', (e) => { const b = e.target.closest('[data-unblock]'); if (b) send('unblock', { id: b.dataset.unblock, n: b.dataset.n }); });
+
+  // ---------- coin range ----------
+  const pr = (x) => { x = String(x || '').trim(); if (!x) return 0; const n = pnum(x); return Number.isFinite(n) ? Math.round(n) : NaN; };
+  $('rChips').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b) return; const [a, z] = b.dataset.r.split('-').map(Number); $('rMin').value = a ? short(a) : ''; $('rMax').value = z ? short(z) : ''; });
+  $('rSave').onclick = async () => {
+    const a = pr($('rMin').value), z = pr($('rMax').value);
+    if (!(a >= 0) || !(z >= 0)) return toast('Type prices like 20000, 20k or 1.5m');
+    if (a && z && a >= z) return toast('"From" must be lower than "To"');
+    send('set', { p: 'search.minBuyOverride', v: a }); setTimeout(() => send('set', { p: 'search.maxBuyOverride', v: z }), 400);
+  };
+  // ---------- promos ----------
+  let promoState = null;
+  const drawPromos = (p) => {
+    promoState = p;
+    $('prOn').classList.toggle('on', p.on); $('prRot').classList.toggle('on', p.rot);
+    $('prNote').textContent = p.on ? (p.sel.length ? 'On — the bot searches only these ' + p.sel.length + ' promo' + (p.sel.length > 1 ? 's' : '') + (p.rot ? ', one per cycle.' : ' together.') : 'On, but nothing picked — pick below.') : 'Off — the bot uses the Rarity of the filter set. Pick promos and switch on.';
+    $('prSel').innerHTML = p.sel.length ? p.sel.map(([id, n]) => `<button class="on" data-pdel="${esc(id)}">${esc(n)} ✕</button>`).join('') + (p.sel.length > 1 ? '<button data-pclear="1">Clear all</button>' : '') : '<span class="muted">No promo picked.</span>';
+    $('prList').innerHTML = p.list.length ? p.list.map(([id, n]) => `<button data-padd="${esc(id)}">+ ${esc(n)}</button>`).join('') : '<span class="muted">' + (p.total ? 'No promo matches.' : 'The bot has not loaded the promo list yet.') + '</span>';
+  };
+  const pq = () => ({ q: $('prQ').value });
+  $('prOn').onclick = () => { if (promoState) send('promoSet', { ...pq(), on: !promoState.on }); };
+  $('prRot').onclick = () => { if (promoState) send('promoSet', { ...pq(), rot: !promoState.rot }); };
+  $('prSel').addEventListener('click', (e) => { const b = e.target.closest('[data-pdel]'); if (b) { b.remove(); send('promoSet', { ...pq(), del: b.dataset.pdel }); } if (e.target.closest('[data-pclear]')) send('promoSet', { ...pq(), clear: true }); });
+  $('prList').addEventListener('click', (e) => { const b = e.target.closest('[data-padd]'); if (b) { b.disabled = true; b.textContent = '✓ ' + b.textContent.slice(2); send('promoSet', { ...pq(), add: b.dataset.padd }); } });
+  let prT = null;
+  $('prQ').addEventListener('input', () => { clearTimeout(prT); prT = setTimeout(() => send('promos', pq()), 700); });
+
+  // ---------- EA Web App on the phone ----------
+  const EA_URL = 'https://www.ea.com/ea-sports-fc/ultimate-team/web-app/';
+  $('openEa').onclick = () => {
+    const running = lastStatus && lastStatus.status === 'running' && Date.now() - lastStatus._t < 180000;
+    if (running && !window.eaSure) { window.eaSure = true; $('openEa').textContent = 'The bot is running — tap again to open anyway'; setTimeout(() => { window.eaSure = false; $('openEa').textContent = 'Open the Web App on this phone'; }, 5000); return; }
+    window.eaSure = false;
+    window.open(EA_URL, '_blank') || (location.href = EA_URL);
+  };
 
   // ---------- stats ----------
   const short = (n) => { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e6 ? (a / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : a >= 1e3 ? Math.round(a / 1e3) + 'K' : String(Math.round(a))); };
