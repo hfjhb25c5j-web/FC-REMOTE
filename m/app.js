@@ -35,7 +35,7 @@
     if (m.k === 'status') { if (!st || m.t >= (st._t || 0)) { st = { ...m.d, _t: m.t }; ls.set('mr.status', st); } }
     else if (m.k === 'event') {
       if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); }
-      if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
+      if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
     } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) drawDeals(m.d.deals); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
     else if (m.k === 'schema') { if (!schema || m.t >= schema.t) { schema = { t: m.t, fields: m.d.fields || [] }; ls.set('mr.schema', schema); drawSettings(); } }
     else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
@@ -170,11 +170,22 @@
     send('settings', { changes }); edits = {}; drawSettings();
   };
   // ---------- deals / freshness / log controls ----------
+  let dealsData = ls.get('mr.deals', null), dealFilter = 'all';
+  const ST = (x) => (/WON/i.test(x) ? 'won' : /LOST/i.test(x) ? 'lost' : 'other');
   const drawDeals = (dl) => {
-    const rows = dl.rows || [];
-    $('deals').innerHTML = (dl.summary ? `<div class="small" style="margin-bottom:6px">${esc(dl.summary)}</div>` : '') + (rows.length ? rows.map((r) => `<div class="deal">${r.map(esc).join(' · ')}</div>`).join('') : `<pre>${esc(dl.text || 'No deals')}</pre>`);
+    if (dl) { dealsData = dl; ls.set('mr.deals', dl); }
+    if (!dealsData) return;
+    const rows = dealsData.rows || [];
+    const won = rows.filter((r) => ST(r.status) === 'won');
+    const sum = (a, k) => a.reduce((t, r) => t + (r[k] || 0), 0);
+    const list = rows.filter((r) => dealFilter === 'all' || ST(r.status) === dealFilter);
+    $('dealsList').innerHTML = `<div class="dstats"><div><b>${won.length}</b><span>bought</span></div><div><b>${fmt(sum(won, 'buy'))}</b><span>spent</span></div><div><b class="pos">+${fmt(sum(won, 'profit'))}</b><span>potential</span></div></div>
+      <div class="segs" style="margin:10px 0 12px">${[['all', 'All ' + rows.length], ['won', 'Won ' + won.length], ['lost', 'Lost ' + rows.filter((r) => ST(r.status) === 'lost').length], ['other', 'Skipped ' + rows.filter((r) => ST(r.status) === 'other').length]].map(([k, l]) => `<button class="seg${k === dealFilter ? ' on' : ''}" data-df="${k}">${l}</button>`).join('')}</div>
+      <div class="dgrid">${list.map((r) => `<div class="dcard ${ST(r.status)}">${r.img ? `<img src="${esc(r.img)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : '<div class="noimg">🃏</div>'}
+        <div class="dn">${esc(r.color || '')} ${esc(r.name)}</div><div class="dp num">${fmt(r.buy)}</div><div class="dpr num ${r.profit > 0 ? 'pos' : ''}">+${fmt(r.profit)}</div><div class="tag ${ST(r.status) === 'won' ? 'ok' : ST(r.status) === 'lost' ? 'bad' : ''}">${esc(r.status)}</div>${r.t ? `<div class="dt">${new Date(r.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>` : ''}</div>`).join('') || '<div class="empty">Nothing here.</div>'}</div>`;
   };
-  $('dealsBtn').onclick = () => { $('deals').innerHTML = '<div class="empty">Reading…</div>'; send('deals', null, true); };
+  $('dealsList').addEventListener('click', (e) => { const b = e.target.closest('[data-df]'); if (b) { dealFilter = b.dataset.df; drawDeals(); } const im = e.target.closest('.dcard img'); if (im) { $('viewImg').src = im.src; $('viewer').hidden = false; } });
+  $('dealsBtn').onclick = () => { $('dealsBtn').textContent = 'Reading…'; send('deals', null, true); setTimeout(() => ($('dealsBtn').textContent = '↻ Load'), 8000); };
   $('freshBtn').onclick = () => { $('fresh').style.display = ''; $('fresh').textContent = 'Reading…'; send('fresh', null, true); };
   $('silentBtn').onclick = () => { const on = !(st && st.silent); send('silent', { on }); };
   function silentLabel() { $('silentBtn').textContent = st && st.silent ? '🔊 Silent Mode: ON' : '🔇 Silent Mode: off'; }
@@ -189,7 +200,7 @@
   const ICON = { warn: '⚠️', deal: '🎯', info: '•' };
   const esc = (t) => String(t ?? '').replace(/[<&"]/g, (c) => (c === '<' ? '&lt;' : c === '&' ? '&amp;' : '&quot;'));
   const splitIcon = (t) => { const m = String(t).match(/^([^\w\s(]{1,4})\s+([\s\S]*)$/u); return m ? [m[1], m[2]] : [null, String(t)]; };
-  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); return `<div class="ev ${e.e || ''}"><div class="ico">${ic || ICON[e.e] || '•'}</div><div class="body"><div class="t">${esc(tx)}</div><time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
+  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); return `<div class="ev ${e.e || ''}"><div class="ico">${ic || ICON[e.e] || '•'}</div><div class="body"><div class="t">${esc(tx)}</div>${e.img ? `<img class="evimg" src="${esc(e.img)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : ''}<time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
 
   function render() {
     const s = st || {};
@@ -246,7 +257,7 @@
   $('refresh').onclick = () => { send('hello'); toast('Asking the PC…'); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) { if (!es) stream(); send('hello'); } });
 
-  drawSettings();
+  drawSettings(); drawDeals();
   const s0 = secretFrom(location.hash) || ls.get('mr.secret', null), d0 = dbFrom(location.hash) || ls.get('mr.db', null);
   if (s0 && d0) pair(s0, d0); else { $('pair').hidden = false; conn('', 'Not paired'); }
 }

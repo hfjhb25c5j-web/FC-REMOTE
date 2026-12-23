@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MR Remote"><meta name="theme-color" content="#0b0f10"><meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>MR Remote</title>
-<script>(function(){var V=13;var q=location.search.match(/[?&]v=(\d+)/);
+<script>(function(){var V=14;var q=location.search.match(/[?&]v=(\d+)/);
 fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var n=parseInt(t,10);if(n>V&&!(q&&+q[1]>=n))location.replace(location.pathname+'?v='+n+location.hash)}).catch(function(){})})();</script>
 <style>
 :root{--bg:#0b0f10;--s1:#131a1c;--s2:#1a2326;--line:rgba(255,255,255,.07);--tx:#eef5f3;--mu:#8a9e9a;--ac:#22c7a9;--ac2:#14957f;--warn:#f4b740;--bad:#f0605d;--r:18px;--ease:cubic-bezier(.23,1,.32,1)}
@@ -111,6 +111,12 @@ select{font:inherit;font-size:16px;width:100%;background:var(--s2);border:1px so
 .savebar{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;gap:8px;background:#1f2b2a;border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.7)}
 .savebar span{flex:1;font-weight:650;font-size:14px}
 .deal{padding:9px 0;border-top:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}.deal:first-child{border-top:0}
+.dstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.dstats div{background:var(--s2);border-radius:12px;padding:10px}.dstats b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.dstats span{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.dgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;align-items:start}
+.dcard{background:var(--s2);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:3px;border:1px solid transparent}.dcard.won{border-color:rgba(34,199,169,.35)}.dcard.lost{opacity:.75}
+.dcard img{width:100%;aspect-ratio:3/4;object-fit:contain;border-radius:8px;background:#0e1517}.noimg{aspect-ratio:3/4;display:grid;place-items:center;font-size:34px;background:#0e1517;border-radius:8px}
+.dn{font-weight:650;font-size:13.5px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dp{font-size:13px}.dpr{font-size:12.5px}.dcard .tag{align-self:flex-start;margin-top:2px}.dt{font-size:11px;color:var(--mu)}
+.evimg{display:block;width:96px;margin-top:6px;border-radius:8px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:9;background:#22302f;border:1px solid var(--line);border-radius:14px;padding:13px 15px;font-size:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .25s var(--ease)}
 #toast.show{opacity:1;transform:none}
 @media (hover:hover) and (pointer:fine){.btn:hover,.chip:hover,.icon-btn:hover{filter:brightness(1.08)}}
@@ -170,7 +176,7 @@ select{font:inherit;font-size:16px;width:100%;background:var(--s2);border:1px so
 
 <div class="view" data-v="feed" hidden>
  <section class="card"><div class="label">Feed</div><div id="feed" style="margin-top:8px"></div></section>
- <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Deals (this run)</div><button id="dealsBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><div id="deals" style="margin-top:8px"><div class="empty">Opens the bot's Deals window, reads it and closes it.</div></div></section>
+ <section class="card"><div class="row" style="justify-content:space-between"><div class="label">All deals</div><button id="dealsBtn" class="sbtn ghost" style="height:36px;padding:0 14px">↻ Load</button></div><div id="dealsList" style="margin-top:8px"><div class="empty">Every deal the bot finds is kept here with its card. Tap Load.</div></div></section>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Price Freshness</div><button id="freshBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><pre id="fresh" style="display:none"></pre></section>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Run history</div><button id="runsBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><div id="runs" style="margin-top:8px"><div class="empty">Every run is recorded on the PC: length, searches/hour, deals and why it stopped.</div></div></section>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Bot log</div><button id="tailBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><pre id="tail"></pre>
@@ -210,4 +216,4 @@ select{font:inherit;font-size:16px;width:100%;background:var(--s2);border:1px so
  <button data-tab="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Setup</button>
 </nav>
 <div id="toast"></div><div id="viewer" hidden><img id="viewImg" alt=""></div>
-<script src="crypto.js?v=13"></script><script src="app.js?v=13"></script></body></html>
+<script src="crypto.js?v=14"></script><script src="app.js?v=14"></script></body></html>
