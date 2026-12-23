@@ -33,7 +33,7 @@
     const m = await MRC.open(ctx, ev.message);
     if (!m) return;
     if (m.k === 'status') { if (!st || m.t >= (st._t || 0)) { st = { ...m.d, _t: m.t }; ls.set('mr.status', st); } }
-    else if (m.k === 'event') { if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text }); events = events.slice(0, 120); ls.set('mr.events', events); } }
+    else if (m.k === 'event') { if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); } if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text }); events = events.slice(0, 120); ls.set('mr.events', events); } }
     else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; }
     render();
   };
@@ -68,8 +68,8 @@
         try { const r = await publish(body); if (r.ok) { $('relay').textContent = ''; if (k !== 'hello' && !quiet) toast('Sent — the PC answers within a few seconds'); return; } } catch { /* retry */ }
         await new Promise((r) => setTimeout(r, [1500, 4000, 9000][i] || 0));
       }
-      $('relay').textContent = 'Relay unreachable — check the internet';
-      if (k !== 'hello') toast('Could not send — try again');
+      $('relay').textContent = '⚠️ The relay refused the message. Usually this is its daily limit for your home internet (shared with the other bots). Switch the phone to mobile data, or wait.';
+      if (k !== 'hello') toast('Not sent — relay refused (daily limit on this network?). Try on mobile data.');
     }).catch(() => {}));
   };
 
@@ -106,11 +106,14 @@
     document.querySelectorAll('[data-prof]').forEach((c) => c.classList.toggle('on', c.dataset.prof === pk));
     $('profNote').textContent = s.profile && s.profile.wait ? 'Now: ' + [s.profile.wait, s.profile.cycle, s.profile.pause].join(' · ') : 'The current profile shows after Settings was opened once on the PC.';
     if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
-    const off = !s._t ? 'No word from the PC yet. Is the Web App tab open with the extension?' : age > 120000 ? 'Last update ' + ago(s._t) + '. The PC may be asleep, or the Web App tab closed.' : s.login ? 'The Web App is on the Login screen — log in on the PC.' : '';
+    const off = !s._t ? 'No word from the PC yet. Is the Web App tab open with the extension?' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : s.login ? 'The Web App is on the Login screen — log in on the PC.' : '';
     $('offline').hidden = !off; $('offTxt').textContent = off;
     $('feed').innerHTML = events.length ? events.slice(0, 40).map((e) => `<div class="${e.e || ''}"><time>${new Date(e.t).toLocaleString()}</time>${e.text.replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</div>`).join('') : '<div class="small">No events yet.</div>';
   }
-  setInterval(() => { if (ctx && !document.hidden) { send('hello'); render(); } }, 60000);
+  // the relay counts every message per day: ask for status only every 3 minutes while the app is on screen
+  setInterval(() => { if (ctx && !document.hidden) send('hello'); }, 180000);
+  setInterval(render, 15000);
+  $('refresh').onclick = () => { send('hello'); toast('Asking the PC…'); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) { backfill().then(() => { if (!es) stream(); }); send('hello'); } });
 
   const s0 = secretFrom(location.hash) || ls.get('mr.secret', null);
