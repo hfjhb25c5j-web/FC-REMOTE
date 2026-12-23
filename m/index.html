@@ -3,8 +3,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MR Remote"><meta name="theme-color" content="#0f1416">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>MR Remote</title>
-<script>(function(){var V=3;try{if(sessionStorage.getItem('mrv'))return;sessionStorage.setItem('mrv',1)}catch(e){}
-fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var n=parseInt(t,10);if(n>V)location.replace(location.pathname+'?v='+n+location.hash)}).catch(function(){})})();</script>
+<script>(function(){var V=3;var q=location.search.match(/[?&]v=(\d+)/);
+fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var n=parseInt(t,10);if(n>V&&!(q&&+q[1]>=n))location.replace(location.pathname+'?v='+n+location.hash)}).catch(function(){})})();</script>
 <style>
 :root{--bg:#0f1416;--card:#172024;--line:#26343a;--tx:#e8f1ef;--mu:#86a19c;--ac:#18b39a;--warn:#f2b33d;--bad:#ef5b5b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
