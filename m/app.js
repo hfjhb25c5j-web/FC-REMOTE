@@ -112,6 +112,11 @@
   let cycDirty = false;
   ['cRun', 'cRest', 'cMax'].forEach((id) => ($(id).oninput = () => (cycDirty = true)));
   $('cycSave').onclick = () => { cycDirty = false; send('cycle', { on: $('cycOn').getAttribute('aria-checked') === 'true', runMin: +$('cRun').value, restMin: +$('cRest').value, max: +$('cMax').value }); };
+  const doOpen = (el) => { if (st && (st.running || st.paused)) return toast('The bot is running — not reloading the Web App'); if (!twoTap('open', st && st.noTab ? 'Tap again to open the Web App on the PC' : 'Tap again to reload the Web App on the PC', el)) return; send('open'); };
+  const doLogin = (el) => { if (!twoTap('login', 'Tap again to log in — this kicks FC out on the console/phone', el)) return; send('login'); };
+  $('openBtn').onclick = (e) => doOpen(e.currentTarget);
+  $('loginBtn').onclick = (e) => doLogin(e.currentTarget);
+  $('waBtn').onclick = (e) => (st && st.noTab ? doOpen(e.currentTarget) : doLogin(e.currentTarget));
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
   $('profiles').innerHTML = PROFILES.map(([k, n, v]) => `<button class="chip" data-prof="${k}"><span><span class="n">${n}</span><br><span class="d">${v}</span></span><span class="ck"></span></button>`).join('');
   let tab = 'live', seenCount = ls.get('mr.seenT', 0);
@@ -124,8 +129,11 @@
   function render() {
     const s = st || {};
     const age = s._t ? Date.now() - s._t : Infinity;
-    const pill = $('pill'), kind = s.login ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
-    $('pillTx').textContent = s.login ? 'LOGGED OUT' : s.status || '—';
+    const pill = $('pill'), kind = s.login || s.noTab ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
+    $('pillTx').textContent = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.status || '—';
+    const showWa = !!(s._t && (s.noTab || s.login));
+    $('waCard').hidden = !showWa;
+    if (showWa) { $('waTitle').textContent = s.noTab ? 'Web App is closed' : 'Logged out'; $('waTx').textContent = s.noTab ? 'Open it on the PC from here.' : 'Press the Web App Login button from here.'; $('waBtn').textContent = s.noTab ? '🌐 Open' : '🔐 Log in'; }
     pill.className = 'pill ' + kind; $('hero').dataset.s = kind;
     $('seen').textContent = s._t ? 'updated ' + ago(s._t) : '';
     $('runMin').innerHTML = s.runMin != null ? s.runMin + '<small>min</small>' : '—';
@@ -145,7 +153,7 @@
     document.querySelectorAll('[data-prof]').forEach((c) => c.classList.toggle('on', c.dataset.prof === pk));
     $('profNote').textContent = s.profile && s.profile.wait ? 'Now: ' + [s.profile.wait, s.profile.cycle, s.profile.pause].join(' · ') : 'The current profile shows after Settings was opened once on the PC.';
     if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
-    const off = !s._t ? 'No word from the PC yet. Is the Web App tab open with the extension?' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : s.login ? 'The Web App is on the Login screen — log in on the PC.' : '';
+    const off = !s._t ? 'No word from the PC yet. Tap ↻ and wait up to 30 s — Chrome must be open on the PC.' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : '';
     $('offline').hidden = !off; $('offTxt').textContent = off;
     $('feed').innerHTML = events.length ? events.slice(0, 60).map(evHtml).join('') : '<div class="empty">No events yet. Deals, stops and warnings show up here.</div>';
     $('feedMini').innerHTML = events.length ? events.slice(0, 3).map(evHtml).join('') : '<div class="empty">Nothing yet.</div>';
