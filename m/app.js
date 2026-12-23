@@ -228,7 +228,7 @@
     $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
     for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
     silentLabel();
-    $('vers').textContent = 'App v16 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v17 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
@@ -254,7 +254,7 @@
     $('badge').hidden = !unread; $('badge').textContent = unread > 9 ? '9+' : unread;
   }
   // the relay counts every message per day: ask for status only every 3 minutes while the app is on screen
-  setInterval(() => { if (ctx && !document.hidden) send('hello'); }, 180000);
+  setInterval(() => { if (ctx && !document.hidden) send('hello'); }, 45000); // keeps the PC sending live numbers while the app is on screen
   setInterval(render, 15000);
   $('refresh').onclick = () => { send('hello'); toast('Asking the PC…'); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) { if (!es) stream(); send('hello'); } });
