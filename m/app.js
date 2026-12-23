@@ -1,0 +1,118 @@
+// MR Remote phone page. Talks to the PC extension through ntfy.sh; every message is AES-GCM encrypted (crypto.js).
+{
+  const RELAY = 'https://ntfy.sh/';
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => (n != null && Number.isFinite(+n) ? Math.round(+n).toLocaleString('en-US') : '—');
+  const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? s + 's ago' : s < 3600 ? Math.round(s / 60) + ' min ago' : new Date(t).toLocaleTimeString(); };
+  const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private */ } } };
+  const PROFILES = [
+    ['long', 'Long / Solid', '6-14S · 18-32 · 28-56S'], ['short', 'Short / Fast', '5-7S · 10-15 · 10-20S'],
+    ['testA', 'Test A', '5-9S · 14-22 · 20-35S'], ['testB', 'Test B', '6-12S · 18-28 · 30-50S'], ['testC', 'Test C', '6-10S · 8-12 · 15-30S'],
+  ];
+
+  let ctx = null, es = null, lastId = ls.get('mr.last', ''), st = ls.get('mr.status', null), events = ls.get('mr.events', []);
+  const toast = (t) => { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), 3500); };
+  const conn = (c, t) => { $('dot').className = 'dot ' + (c || ''); $('conn').textContent = t; };
+
+  // ---------- pairing ----------
+  const secretFrom = (s) => { const m = String(s || '').match(/[#&?]k=([A-Za-z0-9_-]{16,64})/) || String(s || '').match(/^([A-Za-z0-9_-]{16,64})$/); return m ? m[1] : null; };
+  const pair = async (secret) => {
+    ls.set('mr.secret', secret);
+    if (!location.hash.includes('k=')) history.replaceState(null, '', '#k=' + secret);
+    ctx = await MRC.derive(secret);
+    $('pair').hidden = true; $('app').hidden = false;
+    render(); connect();
+  };
+  $('pairBtn').onclick = () => { const s = secretFrom($('pairIn').value.trim()); s ? pair(s) : toast('Not a pairing link — scan the QR from the extension on the PC'); };
+  $('unpair').onclick = () => { if (!confirm('Unpair this phone?')) return; localStorage.clear(); history.replaceState(null, '', location.pathname); location.reload(); };
+
+  // ---------- incoming ----------
+  const take = async (ev) => {
+    if (!ev || ev.event !== 'message' || !ev.message) return;
+    if (ev.id) { lastId = ev.id; ls.set('mr.last', lastId); }
+    const m = await MRC.open(ctx, ev.message);
+    if (!m) return;
+    if (m.k === 'status') { if (!st || m.t >= (st._t || 0)) { st = { ...m.d, _t: m.t }; ls.set('mr.status', st); } }
+    else if (m.k === 'event') { if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text }); events = events.slice(0, 120); ls.set('mr.events', events); } }
+    else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; }
+    render();
+  };
+  const backfill = async () => {
+    try {
+      const r = await fetch(RELAY + ctx.up + '/json?poll=1&since=' + (lastId || '12h'), { cache: 'no-store' });
+      for (const l of (await r.text()).split('\n').filter(Boolean)) { try { await take(JSON.parse(l)); } catch { /* skip */ } }
+    } catch { /* offline */ }
+  };
+  let retry = 0, rT = null;
+  const stream = () => {
+    clearTimeout(rT); if (es) es.close();
+    es = new EventSource(RELAY + ctx.up + '/sse' + (lastId ? '?since=' + lastId : ''));
+    es.onopen = () => { retry = 0; conn('on', 'Connected'); };
+    es.onmessage = (e) => { try { take(JSON.parse(e.data)); } catch { /* keepalive */ } };
+    es.onerror = () => { es.close(); es = null; const w = [3, 8, 20, 45, 90][Math.min(retry++, 4)] * 1000; conn('off', 'Reconnecting…'); rT = setTimeout(() => { if (!document.hidden) backfill().then(stream); }, w); };
+  };
+  const connect = async () => { if (!ctx) return; conn('', 'Connecting…'); await backfill(); stream(); send('hello'); };
+
+  // ---------- outgoing (GET publish first: POST fails on some iPhones) ----------
+  const publish = async (body) => {
+    try { const r = await fetch(RELAY + ctx.down + '/publish?message=' + encodeURIComponent(body)); if (r.ok) return r; } catch { /* fall back */ }
+    return fetch(RELAY + ctx.down, { method: 'POST', body });
+  };
+  let queue = Promise.resolve();
+  const send = (k, d, quiet) => {
+    if (!ctx) return;
+    if (!quiet && k !== 'hello') toast('Sending…');
+    return (queue = queue.then(async () => {
+      const body = await MRC.seal(ctx, { t: Date.now(), k, d: d ?? null });
+      for (let i = 0; i < (k === 'hello' ? 1 : 4); i++) {
+        try { const r = await publish(body); if (r.ok) { $('relay').textContent = ''; if (k !== 'hello' && !quiet) toast('Sent — the PC answers within a few seconds'); return; } } catch { /* retry */ }
+        await new Promise((r) => setTimeout(r, [1500, 4000, 9000][i] || 0));
+      }
+      $('relay').textContent = 'Relay unreachable — check the internet';
+      if (k !== 'hello') toast('Could not send — try again');
+    }).catch(() => {}));
+  };
+
+  // ---------- UI ----------
+  let armed = null;
+  const twoTap = (key, msg) => { if (armed === key) { armed = null; return true; } armed = key; toast(msg); setTimeout(() => { if (armed === key) armed = null; }, 4000); return false; };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cmd]');
+    if (b) { const c = b.dataset.cmd; if ((c === 'stop' || c === 'reset') && !twoTap(c, 'Tap again to ' + c)) return; send(c); }
+    const p = e.target.closest('[data-prof]');
+    if (p) { if (st && (st.running || st.paused)) return toast('Stop the bot first — profiles change only while stopped'); if (!twoTap('p' + p.dataset.prof, 'Tap again to switch to ' + p.textContent.trim())) return; send('profile', { key: p.dataset.prof }); }
+  });
+  const num = (v) => { const s = String(v).trim().toUpperCase().replace(/,/g, ''); const m = s.match(/^([\d.]+)\s*([KM]?)$/); return m ? Math.round(+m[1] * (m[2] === 'M' ? 1e6 : m[2] === 'K' ? 1e3 : 1)) : NaN; };
+  $('rStd').onclick = () => { $('rMin').value = '850,000'; if (st && st.coins) $('rMax').value = fmt(st.coins); };
+  $('rSet').onclick = () => { const a = num($('rMin').value), b = num($('rMax').value); if (!(a >= 0 && b > a)) return toast('Enter min and max (e.g. 850K and 10.3M)'); send('range', { min: a, max: b }); };
+  $('sbSet').onclick = () => { const v = num($('sb').value || '0'); if (!(v >= 0)) return toast('Enter a number, 0 = off'); send('stopBelow', { value: v }); };
+  $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
+  $('profiles').innerHTML = PROFILES.map(([k, n, v]) => `<span class="chip" data-prof="${k}">${n}<br><span class="small">${v}</span></span>`).join('');
+
+  function render() {
+    const s = st || {};
+    const age = s._t ? Date.now() - s._t : Infinity;
+    const pill = $('pill');
+    pill.textContent = s.login ? 'LOGGED OUT' : s.status || '—';
+    pill.className = 'pill' + (s.running ? ' run' : s.paused ? ' pause' : '');
+    $('seen').textContent = s._t ? 'updated ' + ago(s._t) : '';
+    $('runMin').textContent = s.runMin != null ? s.runMin + ' min' : '—';
+    $('runMin').className = s.runMin >= 45 ? 'hot' : '';
+    for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
+    $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
+    $('range').textContent = s.range ? fmt(s.range[0]) + ' – ' + fmt(s.range[1]) : '—';
+    const pk = s.profile && s.profile.key;
+    $('profile').textContent = pk ? PROFILES.find((p) => p[0] === pk)[1] : s.profile && s.profile.wait ? 'Custom' : '—';
+    document.querySelectorAll('[data-prof]').forEach((c) => c.classList.toggle('on', c.dataset.prof === pk));
+    $('profNote').textContent = s.profile && s.profile.wait ? 'Now: ' + [s.profile.wait, s.profile.cycle, s.profile.pause].join(' · ') : 'The current profile shows after Settings was opened once on the PC.';
+    if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
+    const off = !s._t ? 'No word from the PC yet. Is the Web App tab open with the extension?' : age > 120000 ? 'Last update ' + ago(s._t) + '. The PC may be asleep, or the Web App tab closed.' : s.login ? 'The Web App is on the Login screen — log in on the PC.' : '';
+    $('offline').hidden = !off; $('offTxt').textContent = off;
+    $('feed').innerHTML = events.length ? events.slice(0, 40).map((e) => `<div class="${e.e || ''}"><time>${new Date(e.t).toLocaleString()}</time>${e.text.replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</div>`).join('') : '<div class="small">No events yet.</div>';
+  }
+  setInterval(() => { if (ctx && !document.hidden) { send('hello'); render(); } }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) { backfill().then(() => { if (!es) stream(); }); send('hello'); } });
+
+  const s0 = secretFrom(location.hash) || ls.get('mr.secret', null);
+  if (s0) pair(s0); else { $('pair').hidden = false; conn('', 'Not paired'); }
+}
