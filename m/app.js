@@ -89,6 +89,8 @@
     const b = e.target.closest('[data-cmd]');
     if (b) { const c = b.dataset.cmd; if ((c === 'stop' || c === 'reset') && !twoTap(c, 'Tap again to ' + c, b)) return; send(c); }
     const tb = e.target.closest('[data-tab]'); if (tb) showTab(tb.dataset.tab);
+    const ps = e.target.closest('[data-preset]');
+    if (ps) { if (st && (st.running || st.paused)) return toast('Stop the bot first — presets load only while stopped'); if (!twoTap('ps' + ps.dataset.preset, 'Tap again to load preset "' + ps.dataset.preset + '"', ps)) return; send('preset', { name: ps.dataset.preset }); }
     const p = e.target.closest('[data-prof]');
     if (p) { if (st && (st.running || st.paused)) return toast('Stop the bot first — profiles change only while stopped'); if (!twoTap('p' + p.dataset.prof, 'Tap again to switch to ' + p.querySelector('.n').textContent, p)) return; send('profile', { key: p.dataset.prof }); }
   });
@@ -151,8 +153,13 @@
     if (s.restUntil && !s.running && !s.paused && s.restUntil > Date.now() - 60000) { $('pillTx').textContent = 'RESTING · restart ' + new Date(s.restUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); pill.className = 'pill rest'; $('hero').dataset.s = 'rest'; }
     $('range').textContent = s.range ? fmt(s.range[0]) + ' – ' + fmt(s.range[1]) : '—';
     const pk = s.profile && s.profile.key;
-    $('profile').textContent = pk ? PROFILES.find((p) => p[0] === pk)[1] : s.profile && s.profile.wait ? 'Custom' : '—';
+    $('profile').textContent = s.profile && s.profile.preset ? s.profile.preset : pk ? PROFILES.find((p) => p[0] === pk)[1] : s.profile && s.profile.wait ? s.profile.wait + ' · ' + s.profile.cycle + ' · ' + s.profile.pause : '—';
     document.querySelectorAll('[data-prof]').forEach((c) => c.classList.toggle('on', c.dataset.prof === pk));
+    if (s.presets && s.presets.length) {
+      const act = s.profile && s.profile.preset, pv = s.presetVals || {};
+      const html = s.presets.map((n) => `<button class="chip${n === act ? ' on' : ''}" data-preset="${esc(n)}"><span style="flex:1;min-width:0"><span class="n">${esc(n)}</span>${pv[n] ? mLines([pv[n].wait, pv[n].cycle, pv[n].pause]) : '<span class="d">Values show after it is loaded once</span>'}</span><span class="ck"></span></button>`).join('');
+      if ($('presets').dataset.h !== html) { $('presets').innerHTML = html; $('presets').dataset.h = html; }
+    }
     $('profNote').innerHTML = s.profile && s.profile.wait ? '<span class="n" style="color:var(--tx)">In the bot now (Settings → Auto Buyer)' + (s.profile.readAt ? ' · read ' + new Date(s.profile.readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') + '</span>' + mLines([s.profile.wait, s.profile.cycle, s.profile.pause]) : 'Not read yet — the values are read from the bot\'s Settings the next time the Web App loads while the bot is stopped.';
     if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
     const off = !s._t ? 'No word from the PC yet. Tap ↻ and wait up to 30 s — Chrome must be open on the PC.' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : '';
