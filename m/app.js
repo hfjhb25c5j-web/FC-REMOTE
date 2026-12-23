@@ -153,7 +153,7 @@
     const pk = s.profile && s.profile.key;
     $('profile').textContent = pk ? PROFILES.find((p) => p[0] === pk)[1] : s.profile && s.profile.wait ? 'Custom' : '—';
     document.querySelectorAll('[data-prof]').forEach((c) => c.classList.toggle('on', c.dataset.prof === pk));
-    $('profNote').innerHTML = s.profile && s.profile.wait ? '<span class="n" style="color:var(--tx)">Now in the bot (Auto Buyer → Wait Time Settings)</span>' + mLines([s.profile.wait, s.profile.cycle, s.profile.pause]) : 'The current values show after Settings was opened once on the PC.';
+    $('profNote').innerHTML = s.profile && s.profile.wait ? '<span class="n" style="color:var(--tx)">In the bot now (Settings → Auto Buyer)' + (s.profile.readAt ? ' · read ' + new Date(s.profile.readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') + '</span>' + mLines([s.profile.wait, s.profile.cycle, s.profile.pause]) : 'Not read yet — the values are read from the bot\'s Settings the next time the Web App loads while the bot is stopped.';
     if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
     const off = !s._t ? 'No word from the PC yet. Tap ↻ and wait up to 30 s — Chrome must be open on the PC.' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : '';
     $('offline').hidden = !off; $('offTxt').textContent = off;
