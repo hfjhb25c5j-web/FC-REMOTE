@@ -191,6 +191,39 @@
   function silentLabel() { $('silentBtn').textContent = st && st.silent ? '🔊 Silent Mode: ON' : '🔇 Silent Mode: off'; }
   $('clearBtn').onclick = (e) => { if (!twoTap('clr', 'Tap again to clear the bot\'s logs', e.currentTarget)) return; send('clearlogs'); };
 
+  let schDirty = false, gDirty = false;
+  $('schOn').onclick = () => { $('schOn').setAttribute('aria-checked', $('schOn').getAttribute('aria-checked') !== 'true'); schDirty = true; };
+  ['schStart', 'schStop'].forEach((id) => ($(id).oninput = () => (schDirty = true)));
+  ['gDeals', 'gProfit'].forEach((id) => ($(id).oninput = () => (gDirty = true)));
+  $('schSave').onclick = () => { schDirty = false; send('sched', { on: $('schOn').getAttribute('aria-checked') === 'true', start: $('schStart').value, stop: $('schStop').value }); };
+  $('gSave').onclick = () => { gDirty = false; send('goals', { deals: num($('gDeals').value || '0'), profit: num($('gProfit').value || '0') }); };
+  let flEdit = null;
+  function drawFilters(f) {
+    if (!f) return;
+    const cur = flEdit || { rarities: {}, useMinty: null, rotate: null, holo: null };
+    const v = (k, base) => (cur[k] != null ? cur[k] : base);
+    const sw = (key, on, title, sub) => `<div class="fld2 row2"><div style="min-width:0"><div class="l">${esc(title)}</div>${sub ? `<div class="h">${esc(sub)}</div>` : ''}</div><button class="switch" role="switch" aria-checked="${!!on}" data-fl="${esc(key)}"><i></i></button></div>`;
+    const html = sw('useMinty', v('useMinty', f.useMinty), 'Use Minty Filters') + sw('rotate', v('rotate', f.rotate), 'Rotate promos')
+      + `<div class="fld2"><div class="l">Holographic</div><div class="segs" style="margin-top:8px">${(f.holoOptions || []).map((o) => `<button class="seg${o === v('holo', f.holo) ? ' on' : ''}" data-flh="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`
+      + `<div class="label grp" style="margin-top:12px">Rarity / promos (${f.rarities.filter((r) => (r.name in cur.rarities ? cur.rarities[r.name] : r.on)).length} on)</div>`
+      + f.rarities.map((r) => sw('r:' + r.name, r.name in cur.rarities ? cur.rarities[r.name] : r.on, r.name + ' (' + r.count + ')', [r.range, r.priced].filter(Boolean).join(' · '))).join('');
+    if ($('flBody').dataset.h !== html) { $('flBody').innerHTML = html; $('flBody').dataset.h = html; }
+    $('flSave').hidden = !flEdit;
+  }
+  $('flBody').addEventListener('click', (e) => {
+    const f = st && st.filters; if (!f) return;
+    flEdit = flEdit || { rarities: {}, useMinty: null, rotate: null, holo: null };
+    const b = e.target.closest('[data-fl]'); const h = e.target.closest('[data-flh]');
+    if (b) { const k = b.dataset.fl, on = b.getAttribute('aria-checked') !== 'true'; if (k.startsWith('r:')) flEdit.rarities[k.slice(2)] = on; else flEdit[k] = on; }
+    if (h) flEdit.holo = h.dataset.flh;
+    drawFilters(f);
+  });
+  $('flSave').onclick = (e) => {
+    if (st && (st.running || st.paused)) return toast('Stop the bot first — filters change only while it is stopped');
+    if (!twoTap('fl', 'Tap again to save the filters in the bot', e.currentTarget)) return;
+    const d = { rarities: flEdit.rarities }; ['useMinty', 'rotate', 'holo'].forEach((k) => { if (flEdit[k] != null) d[k] = flEdit[k]; });
+    send('filters', d); flEdit = null;
+  };
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
   const MLAB = ['Wait Time Between Each Search', 'How Many Searches For Each Cycle', 'Pause Time Between Each Cycle'];
   const mLines = (vals) => vals.map((v, i) => `<span class="ml"><span>${MLAB[i]}</span><b>${v}</b></span>`).join('');
@@ -228,7 +261,12 @@
     $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
     for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
     silentLabel();
-    $('vers').textContent = 'App v17 · PC extension ' + (s.ext || '(updates on its next report)');
+    if (!flEdit) drawFilters(s.filters); else $('flSave').hidden = false;
+    if (s.sched && !schDirty && document.activeElement.tagName !== 'INPUT') { $('schOn').setAttribute('aria-checked', !!s.sched.on); $('schStart').value = s.sched.start || ''; $('schStop').value = s.sched.stop || ''; }
+    if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
+    const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
+    if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
+    $('vers').textContent = 'App v19 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
