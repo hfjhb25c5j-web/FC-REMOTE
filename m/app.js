@@ -9,7 +9,7 @@
     ['testA', 'Test A', '5-9S · 14-22 · 20-35S'], ['testB', 'Test B', '6-12S · 18-28 · 30-50S'], ['testC', 'Test C', '6-10S · 8-12 · 15-30S'],
   ];
 
-  let shot = null, ctx = null, es = null, st = ls.get('mr.status', null), events = ls.get('mr.events', []);
+  let schema = ls.get('mr.schema', null), edits = {}, bsTab = null, shot = null, ctx = null, es = null, st = ls.get('mr.status', null), events = ls.get('mr.events', []);
   const toast = (t) => { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 3200); };
   const conn = (c, t) => { $('dot').className = 'dot ' + (c || ''); $('conn').textContent = t; };
 
@@ -36,13 +36,15 @@
     else if (m.k === 'event') {
       if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); }
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
-    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); }
+    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) drawDeals(m.d.deals); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
+    else if (m.k === 'schema') { if (!schema || m.t >= schema.t) { schema = { t: m.t, fields: m.d.fields || [] }; ls.set('mr.schema', schema); drawSettings(); } }
     else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
   };
   const takeUp = async (key, val) => { if (seenKeys.has(key)) return; seenKeys.add(key); await take(await MRC.open(ctx, val)); };
   const onPut = async (path, data) => {
-    if (path === '/shot') { if (data) await take(await MRC.open(ctx, data)); }
-    else if (path === '/') { if (data && data.status) await take(await MRC.open(ctx, data.status)); if (data && data.shot) await take(await MRC.open(ctx, data.shot)); for (const k of Object.keys((data && data.up) || {}).sort()) await takeUp(k, data.up[k]); }
+    if (path === '/schema') { if (data) await take(await MRC.open(ctx, data)); }
+    else if (path === '/shot') { if (data) await take(await MRC.open(ctx, data)); }
+    else if (path === '/') { if (data && data.status) await take(await MRC.open(ctx, data.status)); if (data && data.shot) await take(await MRC.open(ctx, data.shot)); if (data && data.schema) await take(await MRC.open(ctx, data.schema)); for (const k of Object.keys((data && data.up) || {}).sort()) await takeUp(k, data.up[k]); }
     else if (path === '/status') { if (data) await take(await MRC.open(ctx, data)); }
     else if (path === '/up') { for (const k of Object.keys(data || {}).sort()) await takeUp(k, data[k]); }
     else if (path.startsWith('/up/')) { if (data) await takeUp(path.slice(4), data); }
@@ -133,6 +135,51 @@
   };
   $('loginBtn').onclick = (e) => doLogin(e.currentTarget);
   $('waBtn').onclick = (e) => (st && st.noTab ? doOpen(e.currentTarget) : doLogin(e.currentTarget));
+
+  // ---------- Bot settings editor ----------
+  const fieldInput = (f) => {
+    const v = f.key in edits ? edits[f.key] : f.value, id = 'f_' + btoa(unescape(encodeURIComponent(f.key))).replace(/[^a-z0-9]/gi, '');
+    if (f.secret) return `<input value="${esc(f.value || '—')}" disabled>`;
+    if (f.type === 'bool') return `<button class="switch" role="switch" aria-checked="${!!v}" data-fk="${esc(f.key)}"><i></i></button>`;
+    if (f.type === 'choice') return `<select data-fk="${esc(f.key)}">${f.options.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    return `<input data-fk="${esc(f.key)}" value="${esc(v)}" autocapitalize="none" autocorrect="off" ${/^[\d,.\s]*$/.test(String(f.value)) ? 'inputmode="numeric"' : ''}>`;
+  };
+  function drawSettings() {
+    if (!schema || !schema.fields.length) return;
+    const tabs = [...new Set(schema.fields.map((f) => f.tab))];
+    if (!bsTab || !tabs.includes(bsTab)) bsTab = tabs[0];
+    $('bsTabs').innerHTML = tabs.map((t) => `<button class="seg${t === bsTab ? ' on' : ''}" data-bstab="${esc(t)}">${esc(t)}</button>`).join('');
+    $('bsMeta').textContent = 'Read ' + ago(schema.t) + ' · exactly as in the bot\'s Settings';
+    const fs = schema.fields.filter((f) => f.tab === bsTab);
+    const groups = []; for (const f of fs) { const g = f.group || ''; let G = groups.find((x) => x.g === g); if (!G) groups.push((G = { g, list: [] })); G.list.push(f); }
+    $('bsBody').innerHTML = groups.map((G) => `<section class="card" style="margin-bottom:12px">${G.g ? `<div class="label grp">${esc(G.g)}</div>` : ''}${G.list.map((f) => {
+      const show = f.label !== G.g || f.type !== 'choice' ? f.label : '';
+      return `<div class="fld2${f.type === 'bool' ? ' row2' : ''}${f.key in edits ? ' dirty' : ''}"><div style="min-width:0"><div class="l">${esc(show || f.label)}</div>${f.help ? `<div class="h">${esc(f.help)}</div>` : ''}</div><div class="c">${fieldInput(f)}</div></div>`; }).join('')}</section>`).join('');
+    const n = Object.keys(edits).length; $('bsBar').hidden = !n; $('bsCount').textContent = n + ' change' + (n === 1 ? '' : 's');
+  }
+  const setEdit = (key, val) => { const f = schema.fields.find((x) => x.key === key); if (!f) return; if (String(val) === String(f.value)) delete edits[key]; else edits[key] = val; drawSettings(); };
+  $('bsBody').addEventListener('click', (e) => { const sw = e.target.closest('.switch[data-fk]'); if (sw) setEdit(sw.dataset.fk, sw.getAttribute('aria-checked') !== 'true'); });
+  $('bsBody').addEventListener('change', (e) => { const el = e.target.closest('[data-fk]'); if (el && el.tagName !== 'BUTTON') setEdit(el.dataset.fk, el.value); });
+  $('bsTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-bstab]'); if (b) { bsTab = b.dataset.bstab; drawSettings(); } });
+  $('bsRead').onclick = () => { send('schema', null, true); toast('Reading the bot\'s settings…'); };
+  $('bsUndo').onclick = () => { edits = {}; drawSettings(); };
+  $('bsSave').onclick = (e) => {
+    if (st && (st.running || st.paused)) return toast('Stop the bot first — settings change only while it is stopped');
+    const changes = Object.entries(edits).map(([key, value]) => ({ key, value }));
+    if (!twoTap('bssave', 'Tap again to save ' + changes.length + ' change' + (changes.length === 1 ? '' : 's') + ' in the bot', e.currentTarget)) return;
+    send('settings', { changes }); edits = {}; drawSettings();
+  };
+  // ---------- deals / freshness / log controls ----------
+  const drawDeals = (dl) => {
+    const rows = dl.rows || [];
+    $('deals').innerHTML = (dl.summary ? `<div class="small" style="margin-bottom:6px">${esc(dl.summary)}</div>` : '') + (rows.length ? rows.map((r) => `<div class="deal">${r.map(esc).join(' · ')}</div>`).join('') : `<pre>${esc(dl.text || 'No deals')}</pre>`);
+  };
+  $('dealsBtn').onclick = () => { $('deals').innerHTML = '<div class="empty">Reading…</div>'; send('deals', null, true); };
+  $('freshBtn').onclick = () => { $('fresh').style.display = ''; $('fresh').textContent = 'Reading…'; send('fresh', null, true); };
+  $('silentBtn').onclick = () => { const on = !(st && st.silent); send('silent', { on }); };
+  function silentLabel() { $('silentBtn').textContent = st && st.silent ? '🔊 Silent Mode: ON' : '🔇 Silent Mode: off'; }
+  $('clearBtn').onclick = (e) => { if (!twoTap('clr', 'Tap again to clear the bot\'s logs', e.currentTarget)) return; send('clearlogs'); };
+
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
   const MLAB = ['Wait Time Between Each Search', 'How Many Searches For Each Cycle', 'Pause Time Between Each Cycle'];
   const mLines = (vals) => vals.map((v, i) => `<span class="ml"><span>${MLAB[i]}</span><b>${v}</b></span>`).join('');
@@ -140,7 +187,7 @@
   let tab = 'live', seenCount = ls.get('mr.seenT', 0);
   const showTab = (t) => { tab = t; document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t)); document.querySelectorAll('[data-v]').forEach((v) => (v.hidden = v.dataset.v !== t)); if (t === 'feed') { seenCount = events[0] ? events[0].t : 0; ls.set('mr.seenT', seenCount); } window.scrollTo(0, 0); render(); };
   const ICON = { warn: '⚠️', deal: '🎯', info: '•' };
-  const esc = (t) => String(t).replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'));
+  const esc = (t) => String(t ?? '').replace(/[<&"]/g, (c) => (c === '<' ? '&lt;' : c === '&' ? '&amp;' : '&quot;'));
   const splitIcon = (t) => { const m = String(t).match(/^([^\w\s(]{1,4})\s+([\s\S]*)$/u); return m ? [m[1], m[2]] : [null, String(t)]; };
   const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); return `<div class="ev ${e.e || ''}"><div class="ico">${ic || ICON[e.e] || '•'}</div><div class="body"><div class="t">${esc(tx)}</div><time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
 
@@ -168,6 +215,7 @@
     const pct = s.runMin != null ? Math.min(100, (s.runMin / 60) * 100) : 0;
     $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
     for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
+    silentLabel();
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : '');
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
@@ -198,6 +246,7 @@
   $('refresh').onclick = () => { send('hello'); toast('Asking the PC…'); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) { if (!es) stream(); send('hello'); } });
 
+  drawSettings();
   const s0 = secretFrom(location.hash) || ls.get('mr.secret', null), d0 = dbFrom(location.hash) || ls.get('mr.db', null);
   if (s0 && d0) pair(s0, d0); else { $('pair').hidden = false; conn('', 'Not paired'); }
 }

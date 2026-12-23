@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MR Remote"><meta name="theme-color" content="#0b0f10"><meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>MR Remote</title>
-<script>(function(){var V=12;var q=location.search.match(/[?&]v=(\d+)/);
+<script>(function(){var V=13;var q=location.search.match(/[?&]v=(\d+)/);
 fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var n=parseInt(t,10);if(n>V&&!(q&&+q[1]>=n))location.replace(location.pathname+'?v='+n+location.hash)}).catch(function(){})})();</script>
 <style>
 :root{--bg:#0b0f10;--s1:#131a1c;--s2:#1a2326;--line:rgba(255,255,255,.07);--tx:#eef5f3;--mu:#8a9e9a;--ac:#22c7a9;--ac2:#14957f;--warn:#f4b740;--bad:#f0605d;--r:18px;--ease:cubic-bezier(.23,1,.32,1)}
@@ -84,7 +84,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,Menlo
 .lock{font-size:11px;font-weight:600;color:var(--mu);background:var(--s2);padding:3px 8px;border-radius:999px;margin-left:6px;vertical-align:2px}
 .warnbox{background:rgba(244,183,64,.1);border:1px solid rgba(244,183,64,.3);color:#f8d58f;border-radius:14px;padding:12px 14px;font-size:13.5px;display:flex;gap:10px}
 /* tab bar */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(11,15,16,.82);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(11,15,16,.82);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line)}
 nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:11px;font-weight:600;color:var(--mu);border-radius:12px;position:relative}
 nav button svg{width:23px;height:23px}
 nav button.on{color:var(--ac)}
@@ -101,6 +101,16 @@ nav button:active{background:var(--s2)}
 .pos{color:var(--ac)}.neg{color:var(--bad)}
 #viewer{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 #viewer img{max-width:100%;max-height:100%;touch-action:pinch-zoom}
+.segs{display:flex;gap:6px;overflow-x:auto;margin-top:12px;padding-bottom:2px;scrollbar-width:none}.segs::-webkit-scrollbar{display:none}
+.seg{flex:none;padding:8px 13px;border-radius:999px;background:var(--s2);font-size:13px;font-weight:650;color:var(--mu)}.seg.on{background:var(--ac);color:#032019}
+.grp{margin:4px 0 8px}.fld2{padding:12px 0;border-top:1px solid var(--line)}.fld2:first-of-type{border-top:0}
+.fld2 .l{font-weight:600;font-size:14.5px}.fld2 .h{font-size:12px;color:var(--mu);margin-top:2px}.fld2 .c{margin-top:8px}
+.fld2.dirty .l::after{content:" • changed";color:var(--warn);font-size:12px;font-weight:700}
+.fld2.row2{display:flex;align-items:center;justify-content:space-between;gap:12px}.fld2.row2 .c{margin:0}
+select{font:inherit;font-size:16px;width:100%;background:var(--s2);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:11px 12px;-webkit-appearance:none;appearance:none}
+.savebar{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;gap:8px;background:#1f2b2a;border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.7)}
+.savebar span{flex:1;font-weight:650;font-size:14px}
+.deal{padding:9px 0;border-top:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}.deal:first-child{border-top:0}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:9;background:#22302f;border:1px solid var(--line);border-radius:14px;padding:13px 15px;font-size:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .25s var(--ease)}
 #toast.show{opacity:1;transform:none}
 @media (hover:hover) and (pointer:fine){.btn:hover,.chip:hover,.icon-btn:hover{filter:brightness(1.08)}}
@@ -160,8 +170,18 @@ nav button:active{background:var(--s2)}
 
 <div class="view" data-v="feed" hidden>
  <section class="card"><div class="label">Feed</div><div id="feed" style="margin-top:8px"></div></section>
+ <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Deals (this run)</div><button id="dealsBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><div id="deals" style="margin-top:8px"><div class="empty">Opens the bot's Deals window, reads it and closes it.</div></div></section>
+ <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Price Freshness</div><button id="freshBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><pre id="fresh" style="display:none"></pre></section>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Run history</div><button id="runsBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><div id="runs" style="margin-top:8px"><div class="empty">Every run is recorded on the PC: length, searches/hour, deals and why it stopped.</div></div></section>
- <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Bot log</div><button id="tailBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><pre id="tail"></pre></section>
+ <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Bot log</div><button id="tailBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><pre id="tail"></pre>
+  <div class="row" style="margin-top:10px"><button class="sbtn ghost" id="silentBtn" style="flex:1">🔇 Silent Mode</button><button class="sbtn ghost" id="clearBtn" style="flex:1">🧹 Clear Logs</button></div></section>
+</div>
+
+<div class="view" data-v="bot" hidden>
+ <section class="card"><div class="row" style="justify-content:space-between"><div><div class="label">Bot settings</div><div class="small" id="bsMeta" style="margin-top:4px">Exactly as in the bot's Settings window.</div></div><button id="bsRead" class="sbtn ghost" style="height:36px;padding:0 14px">↻ Read</button></div>
+  <div class="segs" id="bsTabs"></div></section>
+ <div id="bsBody"><div class="card empty">Tap ↻ Read. The bot's settings are read when it is stopped (or after Settings was opened since the page loaded).</div></div>
+ <div id="bsBar" class="savebar" hidden><span id="bsCount"></span><button class="sbtn ghost" id="bsUndo" style="height:42px">Undo</button><button class="sbtn" id="bsSave" style="height:42px">Save to bot</button></div>
 </div>
 
 <div class="view" data-v="setup" hidden>
@@ -186,7 +206,8 @@ nav button:active{background:var(--s2)}
 <nav id="nav" hidden>
  <button data-tab="live" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 7 4-14 3 7h4"/></svg>Live</button>
  <button data-tab="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Feed<span class="badge" id="badge" hidden></span></button>
+ <button data-tab="bot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Bot</button>
  <button data-tab="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Setup</button>
 </nav>
 <div id="toast"></div><div id="viewer" hidden><img id="viewImg" alt=""></div>
-<script src="crypto.js?v=12"></script><script src="app.js?v=12"></script></body></html>
+<script src="crypto.js?v=13"></script><script src="app.js?v=13"></script></body></html>
