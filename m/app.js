@@ -36,7 +36,7 @@
     else if (m.k === 'event') {
       if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); }
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
-    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) drawDeals(m.d.deals); if (m.d.more) onMore(m.d.more); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
+    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) drawDeals(m.d.deals); if (m.d.more) onMore(m.d.more); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
     else if (m.k === 'schema') { if (!schema || m.t >= schema.t) { schema = { t: m.t, fields: m.d.fields || [] }; ls.set('mr.schema', schema); drawSettings(); } }
     else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
   };
@@ -106,11 +106,20 @@
   const REASON = { you: ['Stopped by you', 'ok'], timer: ['Cycle timer', 'ok'], coins: ['Low balance', ''], captcha: ['CAPTCHA', 'bad'], server: ['Server error', 'bad'], duration: ['Duration end', 'ok'], self: ['Stopped itself', 'bad'] };
   const PNAME = Object.fromEntries(PROFILES.map(([k, n]) => [k, n]));
   const drawRuns = (runs) => {
+    drawChart(runs);
     if (!runs.length) { $('runs').innerHTML = '<div class="empty">No runs recorded yet.</div>'; return; }
     $('runs').innerHTML = runs.slice().reverse().map((r) => { const [rt, cls] = REASON[r.reason] || [r.reason, '']; const d = r.coinsDelta;
       return `<div class="run"><div class="h"><span>${new Date(r.start || r.end).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${r.min} min</span><span class="tag ${cls}">${rt}</span></div>
       <div class="m">${fmt(r.searches)} searches${r.sph ? ' · ' + r.sph + '/h' : ''} · ${r.deals ?? 0} deals${d != null ? ` · <span class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${fmt(d)}</span>` : ''}${r.profile ? ' · ' + esc(PNAME[r.profile] || r.profile) : ''}</div></div>`; }).join('');
   };
+  function drawChart(runs) {
+    const R = runs.slice(-20); if (!R.length) { $('runChart').innerHTML = ''; return; }
+    const W = 340, H = 150, P = 24, bw = (W - P) / R.length, maxM = Math.max(60, ...R.map((r) => r.min || 0));
+    const bars = R.map((r, i) => { const h = ((r.min || 0) / maxM) * (H - P - 10), x = P + i * bw + 2, y = H - P - h; const bad = ['captcha', 'server', 'self'].includes(r.reason);
+      return `<rect x="${x}" y="${y}" width="${Math.max(3, bw - 4)}" height="${h}" rx="3" fill="${bad ? '#ef5350' : '#00adb5'}"><title>${r.min} min · ${r.sph || '?'}/h · ${r.reason}</title></rect>${r.sph ? `<text x="${x + (bw - 4) / 2}" y="${y - 3}" font-size="8" text-anchor="middle" fill="#9aa8b8">${r.sph}</text>` : ''}`; }).join('');
+    const y45 = H - P - (45 / maxM) * (H - P - 10);
+    $('runChart').innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}"><line x1="${P}" x2="${W}" y1="${y45}" y2="${y45}" stroke="#f5c84c" stroke-dasharray="4 3"/><text x="0" y="${y45 + 3}" font-size="9" fill="#f5c84c">45m</text>${bars}<text x="${P}" y="${H - 6}" font-size="9" fill="#9aa8b8">Last ${R.length} runs · bar = minutes, number = searches/h · red = stopped by CAPTCHA/error</text></svg>`;
+  }
   $('runsBtn').onclick = () => { $('runs').innerHTML = '<div class="empty">Loading…</div>'; send('runs', null, true); };
   $('cycOn').onclick = () => { const on = $('cycOn').getAttribute('aria-checked') !== 'true'; $('cycOn').setAttribute('aria-checked', on); cycDirty = true; };
   let cycDirty = false;
@@ -150,12 +159,13 @@
     if (!bsTab || !tabs.includes(bsTab)) bsTab = tabs[0];
     $('bsTabs').innerHTML = tabs.map((t) => `<button class="seg${t === bsTab ? ' on' : ''}" data-bstab="${esc(t)}">${esc(t)}</button>`).join('');
     $('bsMeta').textContent = 'Read ' + ago(schema.t) + ' · exactly as in the bot\'s Settings';
-    const fs = schema.fields.filter((f) => f.tab === bsTab);
+    const qy = ($('bsFind') && $('bsFind').value || '').trim().toLowerCase();
+    const fs = qy ? schema.fields.filter((f) => (f.label + ' ' + f.group + ' ' + (f.help || '')).toLowerCase().includes(qy)) : schema.fields.filter((f) => f.tab === bsTab);
     const groups = []; for (const f of fs) { const g = f.group || ''; let G = groups.find((x) => x.g === g); if (!G) groups.push((G = { g, list: [] })); G.list.push(f); }
     $('bsBody').innerHTML = groups.map((G) => `<section class="card" style="margin-bottom:12px">${G.g ? `<div class="label grp">${esc(G.g)}</div>` : ''}${G.list.map((f) => {
       const show = f.label !== G.g || f.type !== 'choice' ? f.label : '';
       return `<div class="fld2${f.type === 'bool' ? ' row2' : ''}${f.key in edits ? ' dirty' : ''}"><div style="min-width:0"><div class="l">${esc(show || f.label)}</div>${f.help ? `<div class="h">${esc(f.help)}</div>` : ''}</div><div class="c">${fieldInput(f)}</div></div>`; }).join('')}</section>`).join('');
-    const n = Object.keys(edits).length; $('bsBar').hidden = !n; $('bsCount').textContent = n + ' change' + (n === 1 ? '' : 's');
+    const n = Object.keys(edits).length; $('bsBar').hidden = !n || botSub !== 's'; $('bsCount').textContent = n + ' change' + (n === 1 ? '' : 's');
   }
   const setEdit = (key, val) => { const f = schema.fields.find((x) => x.key === key); if (!f) return; if (String(val) === String(f.value)) delete edits[key]; else edits[key] = val; drawSettings(); };
   $('bsBody').addEventListener('click', (e) => { const sw = e.target.closest('.switch[data-fk]'); if (sw) setEdit(sw.dataset.fk, sw.getAttribute('aria-checked') !== 'true'); });
@@ -184,7 +194,7 @@
       <div class="dgrid">${list.map((r) => `<div class="dcard ${ST(r.status)}">${r.img ? `<img src="${esc(r.img)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : '<div class="noimg">🃏</div>'}
         <div class="dn">${esc(r.color || '')} ${esc(r.name)}</div><div class="dp num">${fmt(r.buy)}</div><div class="dpr num ${r.profit > 0 ? 'pos' : ''}">+${fmt(r.profit)}</div><div class="tag ${ST(r.status) === 'won' ? 'ok' : ST(r.status) === 'lost' ? 'bad' : ''}">${esc(r.status)}</div>${r.t ? `<div class="dt">${new Date(r.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>` : ''}</div>`).join('') || '<div class="empty">Nothing here.</div>'}</div>`;
   };
-  $('dealsList').addEventListener('click', (e) => { const b = e.target.closest('[data-df]'); if (b) { dealFilter = b.dataset.df; drawDeals(); } const im = e.target.closest('.dcard img'); if (im) { $('viewImg').src = im.src; $('viewer').hidden = false; } });
+  $('dealsList').addEventListener('click', (e) => { const b = e.target.closest('[data-df]'); if (b) { dealFilter = b.dataset.df; drawDeals(); } });
   $('dealsBtn').onclick = () => { $('dealsBtn').textContent = 'Reading…'; send('deals', null, true); setTimeout(() => ($('dealsBtn').textContent = '↻ Load'), 8000); };
   $('freshBtn').onclick = () => { $('fresh').style.display = ''; $('fresh').textContent = 'Reading…'; send('fresh', null, true); };
   $('silentBtn').onclick = () => { const on = !(st && st.silent); send('silent', { on }); };
@@ -262,6 +272,57 @@
     $('exTitle').textContent = 'Excluded players (' + (mo.excludedTotal || (mo.excluded || []).length) + ')';
     if (!$('exList').dataset.all) { const h = (mo.excluded || []).map(exRow).join('') || '<div class="empty">Nobody excluded</div>'; if ($('exList').dataset.h !== h) { $('exList').innerHTML = h; $('exList').dataset.h = h; } }
   }
+
+  // ---- real profit / transfer list ----
+  let salesCache = ls.get('mr.sales', []);
+  const cardImg = (name) => { const d = (dealsData && dealsData.rows || []).find((r) => r.img && name && r.name.startsWith(name.split(' ').pop())); return d ? d.img : null; };
+  function drawPile(p, sl) {
+    salesCache = sl; ls.set('mr.sales', sl);
+    const active = (p.items || []).filter((x) => x.ts === 'active'), sold = (p.items || []).filter((x) => x.ts === 'closed' && x.bid > 0), expired = (p.items || []).filter((x) => x.ts === 'expired');
+    const left = (sec) => (sec > 0 ? (sec >= 3600 ? Math.floor(sec / 3600) + 'h ' : '') + Math.floor((sec % 3600) / 60) + 'm left' : 'ending');
+    const row = (img, name, meta, val, cls) => `<div class="pitem">${img ? `<img src="${esc(img)}" referrerpolicy="no-referrer" alt="">` : ''}<div class="pi"><div class="pn">${esc(name)}</div><div class="pm">${meta}</div></div><div class="pv ${cls || ''}">${val}</div></div>`;
+    const totalNet = sl.reduce((a, x) => a + x.net, 0);
+    $('pileBox').innerHTML = `<div class="dstats"><div><b>${active.length}</b><span>listed</span></div><div><b>${sl.length}</b><span>sold (all)</span></div><div><b class="${totalNet >= 0 ? 'pos' : 'neg'}">${totalNet >= 0 ? '+' : ''}${fmt(totalNet)}</b><span>real profit</span></div></div>`
+      + (active.length ? `<div class="label grp" style="margin-top:12px">Listed now</div>` + active.map((x) => row(cardImg(x.name), x.name + (x.rating ? ' (' + x.rating + ')' : ''), 'bought ' + fmt(x.bought) + ' · ' + left(x.exp), fmt(x.bin))).join('') : '')
+      + (expired.length ? `<div class="label grp" style="margin-top:12px">Expired (the bot relists)</div>` + expired.map((x) => row(cardImg(x.name), x.name, 'bought ' + fmt(x.bought), fmt(x.bin))).join('') : '')
+      + (sl.length ? `<div class="label grp" style="margin-top:12px">Sales</div>` + sl.slice(0, 60).map((x) => row(x.img || cardImg(x.name), x.name + (x.rating ? ' (' + x.rating + ')' : ''), 'bought ' + fmt(x.bought) + ' · sold ' + fmt(x.sold) + ' · ' + new Date(x.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), (x.net >= 0 ? '+' : '') + fmt(x.net), x.net >= 0 ? 'pos' : 'neg')).join('') : '<div class="empty">No sales recorded yet.</div>');
+  }
+  $('pileBtn').onclick = () => { $('pileBtn').textContent = 'Reading…'; send('pile', null, true); setTimeout(() => ($('pileBtn').textContent = '↻ Load'), 6000); };
+  // ---- notifications (ntfy app) ----
+  $('pushOn').onclick = () => { const on = $('pushOn').getAttribute('aria-checked') !== 'true'; $('pushOn').setAttribute('aria-checked', on); send('push', { on }); };
+  $('pushTest').onclick = () => send('push', { on: true, test: true });
+  $('pushCopy').onclick = () => { if ($('pushTopic').value) { navigator.clipboard.writeText($('pushTopic').value).then(() => toast('Topic copied — paste it in the ntfy app')); } };
+  // ---- Bot sub-tabs + search ----
+  let botSub = 'f';
+  const showBotSub = () => { document.querySelectorAll('[data-bs]').forEach((b) => b.classList.toggle('on', b.dataset.bs === botSub)); document.querySelectorAll('[data-bsec]').forEach((x) => (x.hidden = x.dataset.bsec !== botSub)); $('bsBar').hidden = botSub !== 's' || !Object.keys(edits).length; };
+  $('botSub').addEventListener('click', (e) => { const b = e.target.closest('[data-bs]'); if (b) { botSub = b.dataset.bs; showBotSub(); } });
+  $('bsFind').addEventListener('input', () => drawSettings());
+  // ---- deal detail sheet ----
+  $('dealsList').addEventListener('click', (e) => {
+    const c = e.target.closest('.dcard'); if (!c || e.target.closest('img') && false) return;
+    const i = [...$('dealsList').querySelectorAll('.dcard')].indexOf(c); const rows = (dealsData.rows || []).filter((r) => dealFilter === 'all' || ST(r.status) === dealFilter); const r = rows[i]; if (!r) return;
+    const sale = salesCache.find((x) => x.name && r.name.startsWith(x.name.split(' ').pop()) && x.t >= (r.t || 0));
+    $('sheetBody').innerHTML = (r.img ? `<img src="${esc(r.img)}" referrerpolicy="no-referrer" alt="">` : '') + `<div style="font-family:var(--cond);font-size:24px;font-weight:700;text-align:center">${esc(r.color || '')} ${esc(r.name)}</div>`
+      + [['Status', esc(r.status)], ['Buy Now price', fmt(r.buy)], ['Potential profit (bot)', '+' + fmt(r.profit)], ['Found', r.t ? new Date(r.t).toLocaleString() : '—'], ['Sold for', sale ? fmt(sale.sold) : 'not yet'], ['Real profit', sale ? `<b class="${sale.net >= 0 ? 'pos' : 'neg'}">${sale.net >= 0 ? '+' : ''}${fmt(sale.net)}</b>` : '—']].map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
+    $('sheet').hidden = false;
+  }, true);
+  $('sheetClose').onclick = () => ($('sheet').hidden = true);
+  $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') $('sheet').hidden = true; });
+  // ---- pull to refresh ----
+  let ptrY = null;
+  window.addEventListener('touchstart', (e) => { ptrY = window.scrollY <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  window.addEventListener('touchmove', (e) => { if (ptrY == null) return; const dy = e.touches[0].clientY - ptrY; $('ptr').style.transform = `translate(-50%,${Math.min(10, dy - 60)}px)`; $('ptr').textContent = dy > 80 ? '↻ Release to refresh' : '↓ Pull to refresh'; }, { passive: true });
+  window.addEventListener('touchend', (e) => { if (ptrY == null) return; const dy = (e.changedTouches[0].clientY - ptrY); $('ptr').style.transform = 'translate(-50%,-60px)'; if (dy > 80) { send('hello'); toast('Refreshing…'); } ptrY = null; });
+  // ---- language ----
+  const HE = { 'Live': 'חי', 'Feed': 'פיד', 'Bot': 'בוט', 'Setup': 'הגדרות', 'Start': 'הפעל', 'Pause': 'השהה', 'Stop': 'עצור', 'Status': 'סטטוס', 'Profit': 'רווח', 'Deals': 'דילים', 'Daily Profit': 'רווח יומי', 'Coins': 'מטבעות', 'Real profit today': 'רווח אמיתי היום', 'On transfer list': 'ברשימת ההעברות', 'Buy Now': 'Buy Now', 'Preset': 'פריסט', 'PC screen': 'מסך המחשב', 'Latest': 'אחרונים', 'See all': 'הכל', 'All deals': 'כל הדילים', 'Transfer list & sales': 'רשימת העברות ומכירות', 'Run history': 'היסטוריית ריצות', 'Bot log': 'לוג הבוט', 'Price Freshness': 'רעננות מחירים', 'Feed ': 'פיד', 'Filters': 'פילטרים', 'Settings': 'הגדרות', 'Exclude': 'החרגות', 'Search filters': 'פילטרי חיפוש', 'Excluded players': 'שחקנים מוחרגים', 'Bot settings': 'הגדרות הבוט', 'Presets in the bot': 'פריסטים בבוט', 'Manual values': 'ערכים ידניים', 'Buy Now range': 'טווח Buy Now', 'Smart cycles': 'מחזורים חכמים', 'Web App on the PC': 'ה־Web App במחשב', 'Load': 'טען', '↻ Load': '↻ טען', 'Save': 'שמור', 'Set': 'קבע', 'Search': 'חפש', 'Clear': 'נקה', 'Copy': 'העתק', 'Send a test': 'שלח בדיקה', 'Unpair': 'נתק', '↻ Reset': '↻ איפוס', 'View all': 'הצג הכל', '📸 Take': '📸 צלם', 'Save filters': 'שמור פילטרים', 'Save cycles': 'שמור מחזורים', 'Save schedule': 'שמור תזמון', 'Save goals': 'שמור יעדים', 'Set range': 'קבע טווח', 'Close': 'סגור', 'Sign in': 'התחבר', 'Verify': 'אמת' };
+  const applyLang = (lang) => {
+    document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr'; document.documentElement.lang = lang;
+    document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) { const t = n.textContent.trim(); if (!t) continue; if (n.__en == null) n.__en = t; const tr = lang === 'he' ? HE[n.__en] : null; const want = tr || n.__en; if (t !== want) n.textContent = n.textContent.replace(t, want); }
+  };
+  document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { ls.set('mr.lang', b.dataset.lang); applyLang(b.dataset.lang); }));
+
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
   const MLAB = ['Wait Time Between Each Search', 'How Many Searches For Each Cycle', 'Pause Time Between Each Cycle'];
   const mLines = (vals) => vals.map((v, i) => `<span class="ml"><span>${MLAB[i]}</span><b>${v}</b></span>`).join('');
@@ -299,6 +360,10 @@
     $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
     for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
     silentLabel();
+    const sa = s.sales; $('realP').textContent = sa ? (sa.net >= 0 ? '+' : '') + fmt(sa.net) : '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : ''); $('realSub').textContent = sa ? sa.n + ' sold today' : '';
+    $('listedN').textContent = s.listed != null ? s.listed : '—'; $('listedV').textContent = s.listedValue ? fmt(s.listedValue) + ' total' : '';
+    if (s.push) { $('pushOn').setAttribute('aria-checked', !!s.push.on); $('pushTopic').value = s.push.topic || ''; }
+    document.body.classList.toggle('stale', !!(s._t && Date.now() - s._t > 120000));
     drawMore(s.more);
     if (s.presets) { const o = '<option value="">Preset to delete…</option>' + s.presets.map((n) => `<option>${esc(n)}</option>`).join(''); if ($('psDel').dataset.h !== o) { $('psDel').innerHTML = o; $('psDel').dataset.h = o; } }
     if (!flEdit) drawFilters(s.filters); else $('flSave').hidden = false;
@@ -306,7 +371,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v20 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v21 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
@@ -337,7 +402,7 @@
   $('refresh').onclick = () => { send('hello'); toast('Asking the PC…'); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) { if (!es) stream(); send('hello'); } });
 
-  drawSettings(); drawDeals();
+  drawSettings(); drawDeals(); showBotSub(); applyLang(ls.get('mr.lang', 'en'));
   const s0 = secretFrom(location.hash) || ls.get('mr.secret', null), d0 = dbFrom(location.hash) || ls.get('mr.db', null);
   if (s0 && d0) pair(s0, d0); else { $('pair').hidden = false; conn('', 'Not paired'); }
 }
