@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MR Remote"><meta name="theme-color" content="#0b0f10"><meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>MR Remote</title>
-<script>(function(){var V=11;var q=location.search.match(/[?&]v=(\d+)/);
+<script>(function(){var V=12;var q=location.search.match(/[?&]v=(\d+)/);
 fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var n=parseInt(t,10);if(n>V&&!(q&&+q[1]>=n))location.replace(location.pathname+'?v='+n+location.hash)}).catch(function(){})})();</script>
 <style>
 :root{--bg:#0b0f10;--s1:#131a1c;--s2:#1a2326;--line:rgba(255,255,255,.07);--tx:#eef5f3;--mu:#8a9e9a;--ac:#22c7a9;--ac2:#14957f;--warn:#f4b740;--bad:#f0605d;--r:18px;--ease:cubic-bezier(.23,1,.32,1)}
@@ -114,6 +114,17 @@ nav button:active{background:var(--s2)}
 <main id="app" hidden>
 <div class="view" data-v="live">
  <div id="offline" class="warnbox" hidden>⚠️ <span id="offTxt"></span></div>
+ <section class="card" id="siCard" hidden><div class="label">🔑 Sign in to EA</div>
+  <p class="small" id="siTx" style="margin-top:6px">Your EA session expired. Sign in from here — the password goes encrypted to the PC, is typed into EA's page and is never stored.</p>
+  <div id="siErr" class="warnbox" style="margin-top:10px" hidden></div>
+  <div id="siCreds" style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+   <input id="siEmail" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="EA email (if EA asks for it)">
+   <input id="siPass" type="password" autocomplete="current-password" placeholder="Password">
+   <button class="btn go" id="siBtn">Sign in</button></div>
+  <div id="siCode" style="margin-top:12px;display:none;flex-direction:column;gap:8px">
+   <input id="siCodeIn" inputmode="numeric" autocomplete="one-time-code" placeholder="Verification code">
+   <div class="row"><button class="sbtn ghost" id="siSend" style="flex:1">📨 Send me a code</button><button class="sbtn" id="siCodeBtn" style="flex:1">Verify</button></div></div>
+  <p class="small" style="margin-top:8px">"Keep me signed in" is ticked automatically, so this should be rare.</p></section>
  <section class="card" id="waCard" hidden><div class="row" style="justify-content:space-between;gap:12px"><div><div class="label" id="waTitle">Web App</div><div class="small" id="waTx" style="margin-top:4px"></div></div>
   <button class="sbtn" id="waBtn">Open</button></div></section>
  <section class="card hero" id="hero">
@@ -178,4 +189,4 @@ nav button:active{background:var(--s2)}
  <button data-tab="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Setup</button>
 </nav>
 <div id="toast"></div><div id="viewer" hidden><img id="viewImg" alt=""></div>
-<script src="crypto.js?v=11"></script><script src="app.js?v=11"></script></body></html>
+<script src="crypto.js?v=12"></script><script src="app.js?v=12"></script></body></html>

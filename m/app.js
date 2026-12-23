@@ -117,6 +117,15 @@
   const doOpen = (el) => { if (st && (st.running || st.paused)) return toast('The bot is running — not reloading the Web App'); if (!twoTap('open', st && st.noTab ? 'Tap again to open the Web App on the PC' : 'Tap again to reload the Web App on the PC', el)) return; send('open'); };
   const doLogin = (el) => { if (!twoTap('login', 'Tap again to log in — this kicks FC out on the console/phone', el)) return; send('login'); };
   $('openBtn').onclick = (e) => doOpen(e.currentTarget);
+  $('siEmail').value = ls.get('mr.email', '');
+  $('siBtn').onclick = () => {
+    const email = $('siEmail').value.trim(), password = $('siPass').value;
+    if (!password) return toast('Enter the password');
+    if (email) ls.set('mr.email', email); // the email is kept on this phone for next time; the password never is
+    send('signin', { email, password }); $('siPass').value = '';
+  };
+  $('siCodeBtn').onclick = () => { const code = $('siCodeIn').value.trim(); if (!code) return toast('Enter the code'); send('code', { code }); $('siCodeIn').value = ''; };
+  $('siSend').onclick = () => send('sendcode');
   $('f5Btn').onclick = (e) => {
     const running = st && (st.running || st.paused);
     if (!twoTap('f5', running ? 'The bot is RUNNING — F5 stops it. Tap again to refresh anyway' : 'Tap again to refresh (F5) the Web App on the PC', e.currentTarget)) return;
@@ -140,7 +149,16 @@
     const age = s._t ? Date.now() - s._t : Infinity;
     const pill = $('pill'), kind = s.login || s.noTab ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
     $('pillTx').textContent = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.status || '—';
-    const showWa = !!(s._t && (s.noTab || s.login));
+    const si = s.signin;
+    $('siCard').hidden = !si;
+    if (si) {
+      $('siErr').hidden = !si.error; $('siErr').textContent = si.error ? '⚠️ EA: ' + si.error : '';
+      $('siCreds').style.display = si.step === 'code' || si.step === 'captcha' ? 'none' : 'flex';
+      $('siCode').style.display = si.step === 'code' ? 'flex' : 'none';
+      $('siTx').textContent = si.step === 'captcha' ? '🧩 EA is showing a CAPTCHA. That one can only be solved on the PC.' : si.step === 'code' ? 'EA wants a verification code. Enter the code it sent you.' : 'Your EA session expired. Sign in from here — the password goes encrypted to the PC, is typed into EA\'s page and is never stored.';
+      $('siPass').style.display = si.step === 'email' || si.step === 'password' || si.step === 'unknown' ? '' : 'none';
+    }
+    const showWa = !!(s._t && (s.noTab || s.login) && !si);
     $('waCard').hidden = !showWa;
     if (showWa) { $('waTitle').textContent = s.noTab ? 'Web App is closed' : 'Logged out'; $('waTx').textContent = s.noTab ? 'Open it on the PC from here.' : 'Press the Web App Login button from here.'; $('waBtn').textContent = s.noTab ? '🌐 Open' : '🔐 Log in'; }
     pill.className = 'pill ' + kind; $('hero').dataset.s = kind;
