@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MR Remote"><meta name="theme-color" content="#0f1416">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>MR Remote</title>
-<script>(function(){var V=2;try{if(sessionStorage.getItem('mrv'))return;sessionStorage.setItem('mrv',1)}catch(e){}
+<script>(function(){var V=3;try{if(sessionStorage.getItem('mrv'))return;sessionStorage.setItem('mrv',1)}catch(e){}
 fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var n=parseInt(t,10);if(n>V)location.replace(location.pathname+'?v='+n+location.hash)}).catch(function(){})})();</script>
 <style>
 :root{--bg:#0f1416;--card:#172024;--line:#26343a;--tx:#e8f1ef;--mu:#86a19c;--ac:#18b39a;--warn:#f2b33d;--bad:#ef5b5b}
@@ -52,4 +52,4 @@ pre{white-space:pre-wrap;font-size:11px;color:var(--mu);margin:8px 0 0}
 <section class="card"><div class="row"><h2 style="margin:0;flex:1">Bot log</h2><button id="tailBtn" style="padding:8px 12px">Load</button></div><pre id="tail"></pre></section>
 <section class="card"><div class="row"><button data-cmd="reset" style="flex:1">↻ Reset counters</button><button id="unpair" style="flex:1">Unpair</button></div><p class="small" id="relay"></p></section>
 </main><div id="toast"></div>
-<script src="crypto.js?v=2"></script><script src="app.js?v=2"></script></body></html>
+<script src="crypto.js?v=3"></script><script src="app.js?v=3"></script></body></html>

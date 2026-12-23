@@ -1,5 +1,5 @@
 // MR Remote crypto, shared with the phone page. AES-GCM key = SHA-256("mr-remote:" + secret);
-// topics = "mr_" + SHA-256("mr-topic:" + secret)[0..24] + "_up" (PC -> phone) | "_dn" (phone -> PC).
+// room (Firebase path) = SHA-256("mr-room:" + secret)[0..32]; old ntfy topics = "mr_" + SHA-256("mr-topic:" + secret)[0..24] + "_up" (PC -> phone) | "_dn" (phone -> PC).
 (function (root) {
   const enc = new TextEncoder();
   const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -10,7 +10,8 @@
     const h = await c().subtle.digest('SHA-256', enc.encode('mr-remote:' + secret));
     const t = hex(await c().subtle.digest('SHA-256', enc.encode('mr-topic:' + secret))).slice(0, 24);
     const key = await c().subtle.importKey('raw', h, 'AES-GCM', false, ['encrypt', 'decrypt']);
-    return { key, up: 'mr_' + t + '_up', down: 'mr_' + t + '_dn' };
+    const room = hex(await c().subtle.digest('SHA-256', enc.encode('mr-room:' + secret))).slice(0, 32);
+    return { key, room, up: 'mr_' + t + '_up', down: 'mr_' + t + '_dn' };
   }
   async function seal(ctx, obj) {
     const iv = c().getRandomValues(new Uint8Array(12));
