@@ -10,7 +10,7 @@
   ];
 
   let ctx = null, es = null, st = ls.get('mr.status', null), events = ls.get('mr.events', []);
-  const toast = (t) => { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), 3500); };
+  const toast = (t) => { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 3200); };
   const conn = (c, t) => { $('dot').className = 'dot ' + (c || ''); $('conn').textContent = t; };
 
   // ---------- pairing ----------
@@ -21,7 +21,7 @@
     ls.set('mr.secret', secret); ls.set('mr.db', db); DB = db;
     history.replaceState(null, '', '#k=' + secret + '&db=' + encodeURIComponent(db)); // the home-screen icon keeps both
     ctx = await MRC.derive(secret);
-    $('pair').hidden = true; $('app').hidden = false;
+    $('pair').hidden = true; $('app').hidden = false; $('nav').hidden = false;
     render(); connect();
   };
   $('pairBtn').onclick = () => { const v = $('pairIn').value.trim(); const s = secretFrom(v), d = dbFrom(v); s && d ? pair(s, d) : toast('Not a pairing link — scan the QR from the extension on the PC'); };
@@ -82,29 +82,38 @@
 
   // ---------- UI ----------
   let armed = null;
-  const twoTap = (key, msg) => { if (armed === key) { armed = null; return true; } armed = key; toast(msg); setTimeout(() => { if (armed === key) armed = null; }, 4000); return false; };
+  const twoTap = (key, msg, el) => { document.querySelectorAll('.armed').forEach((x) => x.classList.remove('armed')); if (armed === key) { armed = null; return true; } armed = key; if (el) el.classList.add('armed'); toast(msg); setTimeout(() => { if (armed === key) { armed = null; if (el) el.classList.remove('armed'); } }, 4000); return false; };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cmd]');
-    if (b) { const c = b.dataset.cmd; if ((c === 'stop' || c === 'reset') && !twoTap(c, 'Tap again to ' + c)) return; send(c); }
+    if (b) { const c = b.dataset.cmd; if ((c === 'stop' || c === 'reset') && !twoTap(c, 'Tap again to ' + c, b)) return; send(c); }
+    const tb = e.target.closest('[data-tab]'); if (tb) showTab(tb.dataset.tab);
     const p = e.target.closest('[data-prof]');
-    if (p) { if (st && (st.running || st.paused)) return toast('Stop the bot first — profiles change only while stopped'); if (!twoTap('p' + p.dataset.prof, 'Tap again to switch to ' + p.textContent.trim())) return; send('profile', { key: p.dataset.prof }); }
+    if (p) { if (st && (st.running || st.paused)) return toast('Stop the bot first — profiles change only while stopped'); if (!twoTap('p' + p.dataset.prof, 'Tap again to switch to ' + p.querySelector('.n').textContent, p)) return; send('profile', { key: p.dataset.prof }); }
   });
   const num = (v) => { const s = String(v).trim().toUpperCase().replace(/,/g, ''); const m = s.match(/^([\d.]+)\s*([KM]?)$/); return m ? Math.round(+m[1] * (m[2] === 'M' ? 1e6 : m[2] === 'K' ? 1e3 : 1)) : NaN; };
   $('rStd').onclick = () => { $('rMin').value = '850,000'; if (st && st.coins) $('rMax').value = fmt(st.coins); };
   $('rSet').onclick = () => { const a = num($('rMin').value), b = num($('rMax').value); if (!(a >= 0 && b > a)) return toast('Enter min and max (e.g. 850K and 10.3M)'); send('range', { min: a, max: b }); };
   $('sbSet').onclick = () => { const v = num($('sb').value || '0'); if (!(v >= 0)) return toast('Enter a number, 0 = off'); send('stopBelow', { value: v }); };
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
-  $('profiles').innerHTML = PROFILES.map(([k, n, v]) => `<span class="chip" data-prof="${k}">${n}<br><span class="small">${v}</span></span>`).join('');
+  $('profiles').innerHTML = PROFILES.map(([k, n, v]) => `<button class="chip" data-prof="${k}"><span><span class="n">${n}</span><br><span class="d">${v}</span></span><span class="ck"></span></button>`).join('');
+  let tab = 'live', seenCount = ls.get('mr.seenT', 0);
+  const showTab = (t) => { tab = t; document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t)); document.querySelectorAll('[data-v]').forEach((v) => (v.hidden = v.dataset.v !== t)); if (t === 'feed') { seenCount = events[0] ? events[0].t : 0; ls.set('mr.seenT', seenCount); } window.scrollTo(0, 0); render(); };
+  const ICON = { warn: '⚠️', deal: '🎯', info: '•' };
+  const esc = (t) => String(t).replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'));
+  const splitIcon = (t) => { const m = String(t).match(/^([^\w\s(]{1,4})\s+([\s\S]*)$/u); return m ? [m[1], m[2]] : [null, String(t)]; };
+  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); return `<div class="ev ${e.e || ''}"><div class="ico">${ic || ICON[e.e] || '•'}</div><div class="body"><div class="t">${esc(tx)}</div><time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
 
   function render() {
     const s = st || {};
     const age = s._t ? Date.now() - s._t : Infinity;
-    const pill = $('pill');
-    pill.textContent = s.login ? 'LOGGED OUT' : s.status || '—';
-    pill.className = 'pill' + (s.running ? ' run' : s.paused ? ' pause' : '');
+    const pill = $('pill'), kind = s.login ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
+    $('pillTx').textContent = s.login ? 'LOGGED OUT' : s.status || '—';
+    pill.className = 'pill ' + kind; $('hero').dataset.s = kind;
     $('seen').textContent = s._t ? 'updated ' + ago(s._t) : '';
-    $('runMin').textContent = s.runMin != null ? s.runMin + ' min' : '—';
-    $('runMin').className = s.runMin >= 45 ? 'hot' : '';
+    $('runMin').innerHTML = s.runMin != null ? s.runMin + '<small>min</small>' : '—';
+    $('runMin').className = 'v num' + (s.runMin >= 45 ? ' hot' : '');
+    const pct = s.runMin != null ? Math.min(100, (s.runMin / 60) * 100) : 0;
+    $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
     for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('range').textContent = s.range ? fmt(s.range[0]) + ' – ' + fmt(s.range[1]) : '—';
@@ -115,7 +124,10 @@
     if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
     const off = !s._t ? 'No word from the PC yet. Is the Web App tab open with the extension?' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : s.login ? 'The Web App is on the Login screen — log in on the PC.' : '';
     $('offline').hidden = !off; $('offTxt').textContent = off;
-    $('feed').innerHTML = events.length ? events.slice(0, 40).map((e) => `<div class="${e.e || ''}"><time>${new Date(e.t).toLocaleString()}</time>${e.text.replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</div>`).join('') : '<div class="small">No events yet.</div>';
+    $('feed').innerHTML = events.length ? events.slice(0, 60).map(evHtml).join('') : '<div class="empty">No events yet. Deals, stops and warnings show up here.</div>';
+    $('feedMini').innerHTML = events.length ? events.slice(0, 3).map(evHtml).join('') : '<div class="empty">Nothing yet.</div>';
+    const unread = tab === 'feed' ? 0 : events.filter((e) => e.t > seenCount).length;
+    $('badge').hidden = !unread; $('badge').textContent = unread > 9 ? '9+' : unread;
   }
   // the relay counts every message per day: ask for status only every 3 minutes while the app is on screen
   setInterval(() => { if (ctx && !document.hidden) send('hello'); }, 180000);
