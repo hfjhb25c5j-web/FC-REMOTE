@@ -323,6 +323,8 @@
   };
   document.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { ls.set('mr.lang', b.dataset.lang); applyLang(b.dataset.lang); }));
 
+  $('coinBox').onclick = () => { $('coinsSub').textContent = 'asking EA…'; send('coins', { now: true }, true); };
+  $('coinEv').addEventListener('click', (e) => { const b = e.target.closest('[data-ce]'); if (b) send('coins', { every: +b.dataset.ce }); });
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
   const MLAB = ['Wait Time Between Each Search', 'How Many Searches For Each Cycle', 'Pause Time Between Each Cycle'];
   const mLines = (vals) => vals.map((v, i) => `<span class="ml"><span>${MLAB[i]}</span><b>${v}</b></span>`).join('');
@@ -360,6 +362,10 @@
     $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
     for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
     silentLabel();
+    const real = s.coinsReal != null && s.coinsAt && s.coinsAt > Date.now() - 600000;
+    $('coinsR').textContent = real ? fmt(s.coinsReal) : fmt(s.coins);
+    $('coinsSub').textContent = real ? 'EA · ' + ago(s.coinsAt) + (s.coins != null && s.coins !== s.coinsReal ? ' · Web App ' + fmt(s.coins) : '') : 'Web App · tap to ask EA';
+    document.querySelectorAll('[data-ce]').forEach((b) => b.classList.toggle('on', +b.dataset.ce === (s.coinEvery || 0)));
     const sa = s.sales; $('realP').textContent = sa ? (sa.net >= 0 ? '+' : '') + fmt(sa.net) : '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : ''); $('realSub').textContent = sa ? sa.n + ' sold today' : '';
     $('listedN').textContent = s.listed != null ? s.listed : '—'; $('listedV').textContent = s.listedValue ? fmt(s.listedValue) + ' total' : '';
     if (s.push) { $('pushOn').setAttribute('aria-checked', !!s.push.on); $('pushTopic').value = s.push.topic || ''; }
@@ -371,7 +377,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v21 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v22 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
