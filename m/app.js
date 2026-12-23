@@ -206,7 +206,7 @@
     const s = st || {};
     const age = s._t ? Date.now() - s._t : Infinity;
     const pill = $('pill'), kind = s.login || s.noTab ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
-    $('pillTx').textContent = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.status || '—';
+    $('pillTx').textContent = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.statusText || s.status || '—';
     const si = s.signin;
     $('siCard').hidden = !si;
     if (si) {
@@ -219,21 +219,22 @@
     const showWa = !!(s._t && (s.noTab || s.login) && !si);
     $('waCard').hidden = !showWa;
     if (showWa) { $('waTitle').textContent = s.noTab ? 'Web App is closed' : 'Logged out'; $('waTx').textContent = s.noTab ? 'Open it on the PC from here.' : 'Press the Web App Login button from here.'; $('waBtn').textContent = s.noTab ? '🌐 Open' : '🔐 Log in'; }
-    pill.className = 'pill ' + kind; $('hero').dataset.s = kind;
+    $('hero').className = 'mp st ' + (s.running ? 'run' : kind);
+    $('pgBox').className = 'mp pg' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
     $('seen').textContent = s._t ? 'updated ' + ago(s._t) : '';
-    $('runMin').innerHTML = s.runMin != null ? s.runMin + '<small>min</small>' : '—';
-    $('runMin').className = 'v num' + (s.runMin >= 45 ? ' hot' : '');
+    $('runMin').textContent = s.runMin != null ? s.runMin + ' min' : '—';
+    $('runMin').className = 'num' + (s.runMin >= 45 ? ' hot' : '');
     const pct = s.runMin != null ? Math.min(100, (s.runMin / 60) * 100) : 0;
     $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
     for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
     silentLabel();
-    $('vers').textContent = 'App v15 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v16 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
-    $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : '');
+    $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
     const c = s.cycle || {}; $('cyc').textContent = c.on ? (s.cycDone || 0) + '/' + c.max : 'Off';
     if (!cycDirty && s.cycle) { $('cycOn').setAttribute('aria-checked', !!c.on); if (document.activeElement.tagName !== 'INPUT') { $('cRun').value = c.runMin; $('cRest').value = c.restMin; $('cMax').value = c.max; } }
-    if (s.restUntil && !s.running && !s.paused && s.restUntil > Date.now() - 60000) { $('pillTx').textContent = 'RESTING · restart ' + new Date(s.restUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); pill.className = 'pill rest'; $('hero').dataset.s = 'rest'; }
+    if (s.restUntil && !s.running && !s.paused && s.restUntil > Date.now() - 60000) { $('pillTx').textContent = 'RESTING · restart ' + new Date(s.restUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); $('hero').className = 'mp st rest'; }
     $('range').textContent = s.range ? fmt(s.range[0]) + ' – ' + fmt(s.range[1]) : '—';
     const pk = s.profile && s.profile.key;
     $('profile').textContent = s.profile && s.profile.preset ? s.profile.preset : pk ? PROFILES.find((p) => p[0] === pk)[1] : s.profile && s.profile.wait ? s.profile.wait + ' · ' + s.profile.cycle + ' · ' + s.profile.pause : '—';
