@@ -36,7 +36,7 @@
     else if (m.k === 'event') {
       if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); }
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
-    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) drawDeals(m.d.deals); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
+    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) drawDeals(m.d.deals); if (m.d.more) onMore(m.d.more); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
     else if (m.k === 'schema') { if (!schema || m.t >= schema.t) { schema = { t: m.t, fields: m.d.fields || [] }; ls.set('mr.schema', schema); drawSettings(); } }
     else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
   };
@@ -224,6 +224,44 @@
     const d = { rarities: flEdit.rarities }; ['useMinty', 'rotate', 'holo'].forEach((k) => { if (flEdit[k] != null) d[k] = flEdit[k]; });
     send('filters', d); flEdit = null;
   };
+  // ---- search filters / exclude list / presets ----
+  let eaPending = null;
+  const stoppedOnly = () => { if (st && (st.running || st.paused)) { toast('Stop the bot first — this changes only while it is stopped'); return false; } return true; };
+  $('ovrSet').onclick = () => { if (stoppedOnly()) send('ovr', { min: +$('ovrMin').value, max: +$('ovrMax').value }); };
+  $('cySet').onclick = () => { if (stoppedOnly()) send('cycles', { min: +$('cyMin').value, max: +$('cyMax').value }); };
+  $('mfSave').onclick = () => { const n = $('mfName').value.trim(); if (!n) return toast('Enter a name'); if (stoppedOnly()) { send('mfSave', { name: n }); $('mfName').value = ''; } };
+  $('mfList').addEventListener('click', (e) => { const b = e.target.closest('[data-mf]'); const x = e.target.closest('[data-mfdel]'); if (!stoppedOnly()) return;
+    if (x) { if (twoTap('mfd' + x.dataset.mfdel, 'Tap × again to delete "' + x.dataset.mfdel + '"', x)) send('mfDelete', { name: x.dataset.mfdel }); return; }
+    if (b && twoTap('mf' + b.dataset.mf, 'Tap again to load "' + b.dataset.mf + '"', b)) send('mfLoad', { name: b.dataset.mf }); });
+  $('pGo').onclick = () => { if (stoppedOnly()) { $('pRes').innerHTML = '<div class="empty">Searching…</div>'; send('pSearch', { q: $('pQ').value }, true); } };
+  $('pClr').onclick = () => { if (stoppedOnly()) send('pClear'); };
+  $('pRes').addEventListener('click', (e) => { const b = e.target.closest('[data-pp]'); if (b && stoppedOnly()) send('pPick', { label: b.dataset.pp }); });
+  $('eaList').addEventListener('click', (e) => { const b = e.target.closest('[data-ea]'); if (b && stoppedOnly()) { eaPending = b.dataset.ea; b.querySelector('.d').textContent = 'Loading options…'; send('eaOpts', { name: b.dataset.ea }, true); } });
+  $('eaList').addEventListener('change', (e) => { const s0 = e.target.closest('[data-easet]'); if (s0 && s0.value && stoppedOnly()) send('eaSet', { name: s0.dataset.easet, value: s0.value }); });
+  $('exAllBtn').onclick = () => { if (stoppedOnly()) { $('exList').innerHTML = '<div class="empty">Reading…</div>'; send('exAll', null, true); } };
+  $('exGo').onclick = () => { if (stoppedOnly()) { $('exRes').innerHTML = '<div class="empty">Searching…</div>'; send('exSearch', { q: $('exQ').value }, true); } };
+  $('exRes').addEventListener('click', (e) => { const b = e.target.closest('[data-exadd]'); if (b && stoppedOnly() && twoTap('exa' + b.dataset.exadd, 'Tap again to exclude ' + b.dataset.exadd, b)) send('exAdd', { q: $('exQ').value, label: b.dataset.exadd }); });
+  $('exList').addEventListener('click', (e) => { const b = e.target.closest('[data-exrm]'); if (b && stoppedOnly() && twoTap('exr' + b.dataset.exrm, 'Tap again to remove ' + b.dataset.exname + ' from the exclude list', b)) send('exRemove', { id: b.dataset.exrm }); });
+  $('psSave').onclick = () => { const n = $('psName').value.trim(); if (!n) return toast('Enter a name'); if (stoppedOnly()) { send('presetSave', { name: n }); $('psName').value = ''; } };
+  $('psDelBtn').onclick = (e) => { const n = $('psDel').value; if (!n) return; if (stoppedOnly() && twoTap('psd', 'Tap again to delete preset "' + n + '"', e.currentTarget)) send('presetDelete', { name: n }); };
+  const exRow = (x) => `<div class="chip" style="cursor:default"><span class="n" style="margin:0">${esc(x.name)}</span><button class="sbtn ghost danger" style="height:32px;padding:0 12px" data-exrm="${esc(x.id)}" data-exname="${esc(x.name)}">×</button></div>`;
+  function onMore(r) {
+    if (r.opts) { const row = [...document.querySelectorAll('[data-ea]')].find((x) => x.dataset.ea === eaPending); if (row) { const old = row.nextElementSibling; if (old && old.matches('select[data-easet]')) old.remove(); row.insertAdjacentHTML('afterend', `<select data-easet="${esc(eaPending)}" style="margin:6px 0 10px"><option value="">Choose ${esc(eaPending)}…</option>${r.opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select>`); row.querySelector('.d').textContent = r.opts.length + ' options below'; } }
+    if (r.results) $('pRes').innerHTML = r.results.length ? r.results.map((x) => `<button class="chip" data-pp="${esc(x)}"><span class="n" style="margin:0">${esc(x)}</span></button>`).join('') : '<div class="empty">No results</div>';
+    if (r.exResults) $('exRes').innerHTML = r.exResults.length ? r.exResults.map((x) => `<button class="chip" data-exadd="${esc(x)}"><span class="n" style="margin:0">${esc(x)}</span><span class="d">tap twice to exclude</span></button>`).join('') : '<div class="empty">No results</div>';
+    if (r.excludedAll) { $('exList').innerHTML = r.excludedAll.map(exRow).join('') || '<div class="empty">Nobody excluded</div>'; $('exList').dataset.all = '1'; }
+  }
+  function drawMore(mo) {
+    if (!mo) return;
+    const act = document.activeElement && document.activeElement.tagName === 'INPUT';
+    if (!act) { if (mo.ovr) { $('ovrMin').value = mo.ovr[0]; $('ovrMax').value = mo.ovr[1]; } if (mo.cycles) { $('cyMin').value = mo.cycles[0]; $('cyMax').value = mo.cycles[1]; } }
+    const mf = (mo.marketFilters || []).map((n) => `<button class="seg" data-mf="${esc(n)}">${esc(n)} <span data-mfdel="${esc(n)}" style="margin-left:6px;opacity:.7">×</span></button>`).join('') || '<span class="small">No saved filters</span>';
+    if ($('mfList').dataset.h !== mf) { $('mfList').innerHTML = mf; $('mfList').dataset.h = mf; }
+    const ea = (mo.eaFilters || []).map((f) => `<div class="fld2 row2" data-ea="${esc(f.name)}" style="cursor:pointer"><div><div class="l">${esc(f.name)}</div><div class="h d">${esc(f.value || 'Any')} · tap to choose</div></div><span class="small">›</span></div>`).join('');
+    if ($('eaList').dataset.h !== ea) { $('eaList').innerHTML = ea; $('eaList').dataset.h = ea; }
+    $('exTitle').textContent = 'Excluded players (' + (mo.excludedTotal || (mo.excluded || []).length) + ')';
+    if (!$('exList').dataset.all) { const h = (mo.excluded || []).map(exRow).join('') || '<div class="empty">Nobody excluded</div>'; if ($('exList').dataset.h !== h) { $('exList').innerHTML = h; $('exList').dataset.h = h; } }
+  }
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
   const MLAB = ['Wait Time Between Each Search', 'How Many Searches For Each Cycle', 'Pause Time Between Each Cycle'];
   const mLines = (vals) => vals.map((v, i) => `<span class="ml"><span>${MLAB[i]}</span><b>${v}</b></span>`).join('');
@@ -261,12 +299,14 @@
     $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
     for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
     silentLabel();
+    drawMore(s.more);
+    if (s.presets) { const o = '<option value="">Preset to delete…</option>' + s.presets.map((n) => `<option>${esc(n)}</option>`).join(''); if ($('psDel').dataset.h !== o) { $('psDel').innerHTML = o; $('psDel').dataset.h = o; } }
     if (!flEdit) drawFilters(s.filters); else $('flSave').hidden = false;
     if (s.sched && !schDirty && document.activeElement.tagName !== 'INPUT') { $('schOn').setAttribute('aria-checked', !!s.sched.on); $('schStart').value = s.sched.start || ''; $('schStop').value = s.sched.stop || ''; }
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v19 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v20 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
