@@ -117,6 +117,11 @@
   const doOpen = (el) => { if (st && (st.running || st.paused)) return toast('The bot is running — not reloading the Web App'); if (!twoTap('open', st && st.noTab ? 'Tap again to open the Web App on the PC' : 'Tap again to reload the Web App on the PC', el)) return; send('open'); };
   const doLogin = (el) => { if (!twoTap('login', 'Tap again to log in — this kicks FC out on the console/phone', el)) return; send('login'); };
   $('openBtn').onclick = (e) => doOpen(e.currentTarget);
+  $('f5Btn').onclick = (e) => {
+    const running = st && (st.running || st.paused);
+    if (!twoTap('f5', running ? 'The bot is RUNNING — F5 stops it. Tap again to refresh anyway' : 'Tap again to refresh (F5) the Web App on the PC', e.currentTarget)) return;
+    send('reload', running ? { force: true } : null);
+  };
   $('loginBtn').onclick = (e) => doLogin(e.currentTarget);
   $('waBtn').onclick = (e) => (st && st.noTab ? doOpen(e.currentTarget) : doLogin(e.currentTarget));
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };

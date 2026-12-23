@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MR Remote"><meta name="theme-color" content="#0b0f10"><meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>MR Remote</title>
-<script>(function(){var V=10;var q=location.search.match(/[?&]v=(\d+)/);
+<script>(function(){var V=11;var q=location.search.match(/[?&]v=(\d+)/);
 fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var n=parseInt(t,10);if(n>V&&!(q&&+q[1]>=n))location.replace(location.pathname+'?v='+n+location.hash)}).catch(function(){})})();</script>
 <style>
 :root{--bg:#0b0f10;--s1:#131a1c;--s2:#1a2326;--line:rgba(255,255,255,.07);--tx:#eef5f3;--mu:#8a9e9a;--ac:#22c7a9;--ac2:#14957f;--warn:#f4b740;--bad:#f0605d;--r:18px;--ease:cubic-bezier(.23,1,.32,1)}
@@ -141,6 +141,7 @@ nav button:active{background:var(--s2)}
   <button class="btn pa" data-cmd="pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>Pause</button>
   <button class="btn st" data-cmd="stop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="5.5" width="13" height="13" rx="2.5"/></svg>Stop</button>
  </div>
+ <button class="btn" id="f5Btn" style="width:100%">🔄 F5 — refresh the Web App</button>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">PC screen</div><button id="shotBtn" class="sbtn ghost" style="height:36px;padding:0 14px">📸 Take</button></div>
   <div id="shotBox" class="small" style="margin-top:10px">Tap Take to see the Web App on the PC.</div></section>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Latest</div><button class="link" data-tab="feed">See all</button></div><div id="feedMini" style="margin-top:8px"></div></section>
@@ -177,4 +178,4 @@ nav button:active{background:var(--s2)}
  <button data-tab="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Setup</button>
 </nav>
 <div id="toast"></div><div id="viewer" hidden><img id="viewImg" alt=""></div>
-<script src="crypto.js?v=10"></script><script src="app.js?v=10"></script></body></html>
+<script src="crypto.js?v=11"></script><script src="app.js?v=11"></script></body></html>
