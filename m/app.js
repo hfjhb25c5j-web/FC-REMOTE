@@ -118,7 +118,9 @@
   $('loginBtn').onclick = (e) => doLogin(e.currentTarget);
   $('waBtn').onclick = (e) => (st && st.noTab ? doOpen(e.currentTarget) : doLogin(e.currentTarget));
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
-  $('profiles').innerHTML = PROFILES.map(([k, n, v]) => `<button class="chip" data-prof="${k}"><span><span class="n">${n}</span><br><span class="d">${v}</span></span><span class="ck"></span></button>`).join('');
+  const MLAB = ['Wait Time Between Each Search', 'How Many Searches For Each Cycle', 'Pause Time Between Each Cycle'];
+  const mLines = (vals) => vals.map((v, i) => `<span class="ml"><span>${MLAB[i]}</span><b>${v}</b></span>`).join('');
+  $('profiles').innerHTML = PROFILES.map(([k, n, v]) => `<button class="chip" data-prof="${k}"><span style="flex:1;min-width:0"><span class="n">${n}</span>${mLines(v.split(' · '))}</span><span class="ck"></span></button>`).join('');
   let tab = 'live', seenCount = ls.get('mr.seenT', 0);
   const showTab = (t) => { tab = t; document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t)); document.querySelectorAll('[data-v]').forEach((v) => (v.hidden = v.dataset.v !== t)); if (t === 'feed') { seenCount = events[0] ? events[0].t : 0; ls.set('mr.seenT', seenCount); } window.scrollTo(0, 0); render(); };
   const ICON = { warn: '⚠️', deal: '🎯', info: '•' };
@@ -151,7 +153,7 @@
     const pk = s.profile && s.profile.key;
     $('profile').textContent = pk ? PROFILES.find((p) => p[0] === pk)[1] : s.profile && s.profile.wait ? 'Custom' : '—';
     document.querySelectorAll('[data-prof]').forEach((c) => c.classList.toggle('on', c.dataset.prof === pk));
-    $('profNote').textContent = s.profile && s.profile.wait ? 'Now: ' + [s.profile.wait, s.profile.cycle, s.profile.pause].join(' · ') : 'The current profile shows after Settings was opened once on the PC.';
+    $('profNote').innerHTML = s.profile && s.profile.wait ? '<span class="n" style="color:var(--tx)">Now in the bot (Auto Buyer → Wait Time Settings)</span>' + mLines([s.profile.wait, s.profile.cycle, s.profile.pause]) : 'The current values show after Settings was opened once on the PC.';
     if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
     const off = !s._t ? 'No word from the PC yet. Tap ↻ and wait up to 30 s — Chrome must be open on the PC.' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : '';
     $('offline').hidden = !off; $('offTxt').textContent = off;
