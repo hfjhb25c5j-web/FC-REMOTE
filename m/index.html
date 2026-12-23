@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MR Remote"><meta name="theme-color" content="#0b0f10"><meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>MR Remote</title>
-<script>(function(){var V=4;var q=location.search.match(/[?&]v=(\d+)/);
+<script>(function(){var V=5;var q=location.search.match(/[?&]v=(\d+)/);
 fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var n=parseInt(t,10);if(n>V&&!(q&&+q[1]>=n))location.replace(location.pathname+'?v='+n+location.hash)}).catch(function(){})})();</script>
 <style>
 :root{--bg:#0b0f10;--s1:#131a1c;--s2:#1a2326;--line:rgba(255,255,255,.07);--tx:#eef5f3;--mu:#8a9e9a;--ac:#22c7a9;--ac2:#14957f;--warn:#f4b740;--bad:#f0605d;--r:18px;--ease:cubic-bezier(.23,1,.32,1)}
@@ -30,12 +30,12 @@ main,#pair{padding:14px 16px 0}
 /* hero */
 .hero{position:relative;overflow:hidden;padding:18px 18px 16px}
 .hero::before{content:"";position:absolute;inset:-40% -20% auto auto;width:260px;height:260px;border-radius:50%;background:radial-gradient(closest-side,var(--glow,rgba(138,158,154,.12)),transparent);pointer-events:none;transition:background .4s}
-.hero[data-s=run]{--glow:rgba(34,199,169,.28)}.hero[data-s=pause]{--glow:rgba(244,183,64,.25)}.hero[data-s=out]{--glow:rgba(240,96,93,.25)}
+.hero[data-s=run]{--glow:rgba(34,199,169,.28)}.hero[data-s=pause]{--glow:rgba(244,183,64,.25)}.hero[data-s=out]{--glow:rgba(240,96,93,.25)}.hero[data-s=rest]{--glow:rgba(120,150,255,.22)}
 .hero-top{display:flex;align-items:center;justify-content:space-between}
 .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-weight:800;font-size:12.5px;letter-spacing:.04em;background:var(--s2);color:var(--mu)}
 .pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
 .pill.run{background:rgba(34,199,169,.15);color:var(--ac)}.pill.run i{animation:pulse 1.6s ease-in-out infinite}
-.pill.pause{background:rgba(244,183,64,.14);color:var(--warn)}.pill.out{background:rgba(240,96,93,.14);color:var(--bad)}
+.pill.rest{background:rgba(120,150,255,.14);color:#9fb4ff}.pill.pause{background:rgba(244,183,64,.14);color:var(--warn)}.pill.out{background:rgba(240,96,93,.14);color:var(--bad)}
 @keyframes pulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.pill.run i{animation:none}}
 .big{display:flex;align-items:flex-end;justify-content:space-between;margin-top:16px;gap:12px}
@@ -90,6 +90,17 @@ nav button svg{width:23px;height:23px}
 nav button.on{color:var(--ac)}
 nav button:active{background:var(--s2)}
 .badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--bad);color:#fff;font-size:10px;display:grid;place-items:center}
+.switch{width:52px;height:32px;border-radius:999px;background:#2a3634;position:relative;transition:background .2s;flex:none}
+.switch i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .22s var(--ease);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.switch[aria-checked=true]{background:var(--ac)}.switch[aria-checked=true] i{transform:translateX(20px)}
+.fld{flex:1;min-width:0}.fld span{display:block;font-size:11px;color:var(--mu);font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.shot{width:100%;border-radius:12px;display:block;border:1px solid var(--line)}
+.run{padding:11px 0;border-top:1px solid var(--line)}.run:first-child{border-top:0}
+.run .h{display:flex;justify-content:space-between;gap:8px;font-weight:650;font-size:14px}.run .m{font-size:12.5px;color:var(--mu);margin-top:3px;font-variant-numeric:tabular-nums}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--s2);color:var(--mu);white-space:nowrap}.tag.bad{background:rgba(240,96,93,.15);color:var(--bad)}.tag.ok{background:rgba(34,199,169,.14);color:var(--ac)}
+.pos{color:var(--ac)}.neg{color:var(--bad)}
+#viewer{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#viewer img{max-width:100%;max-height:100%;touch-action:pinch-zoom}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:9;background:#22302f;border:1px solid var(--line);border-radius:14px;padding:13px 15px;font-size:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .25s var(--ease)}
 #toast.show{opacity:1;transform:none}
 @media (hover:hover) and (pointer:fine){.btn:hover,.chip:hover,.icon-btn:hover{filter:brightness(1.08)}}
@@ -112,11 +123,14 @@ nav button:active{background:var(--s2)}
  </section>
  <div class="tiles">
   <div class="tile"><span>Searches</span><b class="num" id="searches">—</b></div>
+  <div class="tile"><span>Per hour</span><b class="num" id="sph">—</b></div>
   <div class="tile"><span>Deals</span><b class="num" id="deals">—</b></div>
   <div class="tile"><span>Profit</span><b class="num" id="profit">—</b></div>
   <div class="tile"><span>Daily</span><b class="num" id="daily">—</b></div>
+  <div class="tile"><span>Coins today</span><b class="num" id="todayDelta">—</b></div>
   <div class="tile"><span>1H page</span><b id="page1h">—</b></div>
   <div class="tile"><span>Time left</span><b class="num" id="countdown">—</b></div>
+  <div class="tile"><span>Cycles</span><b id="cyc">Off</b></div>
   <div class="tile wide"><span>Range</span><b class="num" id="range">—</b></div>
   <div class="tile wide"><span>Profile</span><b id="profile">—</b></div>
  </div>
@@ -125,15 +139,22 @@ nav button:active{background:var(--s2)}
   <button class="btn pa" data-cmd="pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>Pause</button>
   <button class="btn st" data-cmd="stop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5.5" y="5.5" width="13" height="13" rx="2.5"/></svg>Stop</button>
  </div>
+ <section class="card"><div class="row" style="justify-content:space-between"><div class="label">PC screen</div><button id="shotBtn" class="sbtn ghost" style="height:36px;padding:0 14px">📸 Take</button></div>
+  <div id="shotBox" class="small" style="margin-top:10px">Tap Take to see the Web App on the PC.</div></section>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Latest</div><button class="link" data-tab="feed">See all</button></div><div id="feedMini" style="margin-top:8px"></div></section>
 </div>
 
 <div class="view" data-v="feed" hidden>
  <section class="card"><div class="label">Feed</div><div id="feed" style="margin-top:8px"></div></section>
+ <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Run history</div><button id="runsBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><div id="runs" style="margin-top:8px"><div class="empty">Every run is recorded on the PC: length, searches/hour, deals and why it stopped.</div></div></section>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Bot log</div><button id="tailBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><pre id="tail"></pre></section>
 </div>
 
 <div class="view" data-v="setup" hidden>
+ <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Smart cycles</div><button id="cycOn" class="switch" role="switch" aria-checked="false"><i></i></button></div>
+  <p class="small" style="margin-top:8px">Runs for a set time, stops, rests, then starts again. Never restarts after a CAPTCHA, a server error, a stop by itself, a stop by you, or when logged out.</p>
+  <div class="row" style="margin-top:12px"><label class="fld"><span>Run min</span><input id="cRun" inputmode="numeric" value="40"></label><label class="fld"><span>Rest min</span><input id="cRest" inputmode="numeric" value="15"></label><label class="fld"><span>Runs</span><input id="cMax" inputmode="numeric" value="6"></label></div>
+  <button id="cycSave" class="sbtn" style="width:100%;margin-top:10px">Save cycles</button></section>
  <section class="card"><div class="label">Run profile<span class="lock">stopped only</span></div><div class="prof" id="profiles"></div><p class="small" id="profNote" style="margin-top:10px"></p></section>
  <section class="card"><div class="label">Buy Now range<span class="lock">stopped only</span></div>
   <div class="row" style="margin-top:12px"><input id="rMin" inputmode="numeric" placeholder="Min"><input id="rMax" inputmode="numeric" placeholder="Max"></div>
@@ -149,5 +170,5 @@ nav button:active{background:var(--s2)}
  <button data-tab="feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Feed<span class="badge" id="badge" hidden></span></button>
  <button data-tab="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Setup</button>
 </nav>
-<div id="toast"></div>
-<script src="crypto.js?v=4"></script><script src="app.js?v=4"></script></body></html>
+<div id="toast"></div><div id="viewer" hidden><img id="viewImg" alt=""></div>
+<script src="crypto.js?v=5"></script><script src="app.js?v=5"></script></body></html>

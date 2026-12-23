@@ -9,7 +9,7 @@
     ['testA', 'Test A', '5-9S · 14-22 · 20-35S'], ['testB', 'Test B', '6-12S · 18-28 · 30-50S'], ['testC', 'Test C', '6-10S · 8-12 · 15-30S'],
   ];
 
-  let ctx = null, es = null, st = ls.get('mr.status', null), events = ls.get('mr.events', []);
+  let shot = null, ctx = null, es = null, st = ls.get('mr.status', null), events = ls.get('mr.events', []);
   const toast = (t) => { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 3200); };
   const conn = (c, t) => { $('dot').className = 'dot ' + (c || ''); $('conn').textContent = t; };
 
@@ -36,11 +36,13 @@
     else if (m.k === 'event') {
       if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); }
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
-    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; }
+    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); }
+    else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
   };
   const takeUp = async (key, val) => { if (seenKeys.has(key)) return; seenKeys.add(key); await take(await MRC.open(ctx, val)); };
   const onPut = async (path, data) => {
-    if (path === '/') { if (data && data.status) await take(await MRC.open(ctx, data.status)); for (const k of Object.keys((data && data.up) || {}).sort()) await takeUp(k, data.up[k]); }
+    if (path === '/shot') { if (data) await take(await MRC.open(ctx, data)); }
+    else if (path === '/') { if (data && data.status) await take(await MRC.open(ctx, data.status)); if (data && data.shot) await take(await MRC.open(ctx, data.shot)); for (const k of Object.keys((data && data.up) || {}).sort()) await takeUp(k, data.up[k]); }
     else if (path === '/status') { if (data) await take(await MRC.open(ctx, data)); }
     else if (path === '/up') { for (const k of Object.keys(data || {}).sort()) await takeUp(k, data[k]); }
     else if (path.startsWith('/up/')) { if (data) await takeUp(path.slice(4), data); }
@@ -94,6 +96,22 @@
   $('rStd').onclick = () => { $('rMin').value = '850,000'; if (st && st.coins) $('rMax').value = fmt(st.coins); };
   $('rSet').onclick = () => { const a = num($('rMin').value), b = num($('rMax').value); if (!(a >= 0 && b > a)) return toast('Enter min and max (e.g. 850K and 10.3M)'); send('range', { min: a, max: b }); };
   $('sbSet').onclick = () => { const v = num($('sb').value || '0'); if (!(v >= 0)) return toast('Enter a number, 0 = off'); send('stopBelow', { value: v }); };
+  const drawShot = () => { if (!shot) return; $('shotBox').innerHTML = `<img class="shot" src="${shot.img}" alt="PC screen"><div class="small" style="margin-top:6px">${ago(shot.t)} · tap to enlarge</div>`; $('shotBox').querySelector('img').onclick = () => { $('viewImg').src = shot.img; $('viewer').hidden = false; }; };
+  $('viewer').onclick = () => ($('viewer').hidden = true);
+  $('shotBtn').onclick = () => { $('shotBox').innerHTML = '<span class="small">Capturing… (the Web App tab must be the visible tab on the PC)</span>'; send('shot', null, true); };
+  const REASON = { you: ['Stopped by you', 'ok'], timer: ['Cycle timer', 'ok'], coins: ['Low balance', ''], captcha: ['CAPTCHA', 'bad'], server: ['Server error', 'bad'], duration: ['Duration end', 'ok'], self: ['Stopped itself', 'bad'] };
+  const PNAME = Object.fromEntries(PROFILES.map(([k, n]) => [k, n]));
+  const drawRuns = (runs) => {
+    if (!runs.length) { $('runs').innerHTML = '<div class="empty">No runs recorded yet.</div>'; return; }
+    $('runs').innerHTML = runs.slice().reverse().map((r) => { const [rt, cls] = REASON[r.reason] || [r.reason, '']; const d = r.coinsDelta;
+      return `<div class="run"><div class="h"><span>${new Date(r.start || r.end).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${r.min} min</span><span class="tag ${cls}">${rt}</span></div>
+      <div class="m">${fmt(r.searches)} searches${r.sph ? ' · ' + r.sph + '/h' : ''} · ${r.deals ?? 0} deals${d != null ? ` · <span class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${fmt(d)}</span>` : ''}${r.profile ? ' · ' + esc(PNAME[r.profile] || r.profile) : ''}</div></div>`; }).join('');
+  };
+  $('runsBtn').onclick = () => { $('runs').innerHTML = '<div class="empty">Loading…</div>'; send('runs', null, true); };
+  $('cycOn').onclick = () => { const on = $('cycOn').getAttribute('aria-checked') !== 'true'; $('cycOn').setAttribute('aria-checked', on); cycDirty = true; };
+  let cycDirty = false;
+  ['cRun', 'cRest', 'cMax'].forEach((id) => ($(id).oninput = () => (cycDirty = true)));
+  $('cycSave').onclick = () => { cycDirty = false; send('cycle', { on: $('cycOn').getAttribute('aria-checked') === 'true', runMin: +$('cRun').value, restMin: +$('cRest').value, max: +$('cMax').value }); };
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
   $('profiles').innerHTML = PROFILES.map(([k, n, v]) => `<button class="chip" data-prof="${k}"><span><span class="n">${n}</span><br><span class="d">${v}</span></span><span class="ck"></span></button>`).join('');
   let tab = 'live', seenCount = ls.get('mr.seenT', 0);
@@ -116,6 +134,11 @@
     $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
     for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
+    $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : '');
+    const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
+    const c = s.cycle || {}; $('cyc').textContent = c.on ? (s.cycDone || 0) + '/' + c.max : 'Off';
+    if (!cycDirty && s.cycle) { $('cycOn').setAttribute('aria-checked', !!c.on); if (document.activeElement.tagName !== 'INPUT') { $('cRun').value = c.runMin; $('cRest').value = c.restMin; $('cMax').value = c.max; } }
+    if (s.restUntil && !s.running && !s.paused && s.restUntil > Date.now() - 60000) { $('pillTx').textContent = 'RESTING · restart ' + new Date(s.restUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); pill.className = 'pill rest'; $('hero').dataset.s = 'rest'; }
     $('range').textContent = s.range ? fmt(s.range[0]) + ' – ' + fmt(s.range[1]) : '—';
     const pk = s.profile && s.profile.key;
     $('profile').textContent = pk ? PROFILES.find((p) => p[0] === pk)[1] : s.profile && s.profile.wait ? 'Custom' : '—';
