@@ -121,7 +121,35 @@
       return `<div class="run"><div class="h"><span>${new Date(r.start || r.end).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${r.min} min</span><span class="tag ${cls}">${rt}</span></div>
       <div class="m">${fmt(r.searches)} searches${r.sph ? ' · ' + r.sph + '/h' : ''} · ${r.deals ?? 0} deals${d != null ? ` · <span class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${fmt(d)}</span>` : ''}${r.profile ? ' · ' + esc(PNAME[r.profile] || r.profile) : ''}</div></div>`; }).join('');
   };
+  // soft-ban analysis from the run history: at what searches/hour and after how long do runs get stopped by EA?
+  function drawBans(runs) {
+    const R = runs.filter((r) => r.min >= 3 && r.reason !== 'duration' || ['captcha', 'server', 'self'].includes(r.reason));
+    const bad = (r) => ['captcha', 'server', 'self'].includes(r.reason);
+    if (R.length < 8) { $('banBox').innerHTML = `<div class="rec">🔬 Soft-ban analysis needs at least 8 runs — ${R.length} so far. Keep running with different presets; each run is recorded automatically.</div>`; return; }
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '—');
+    const avg = (a, k) => (a.length ? Math.round(a.reduce((t, r) => t + (r[k] || 0), 0) / a.length) : null);
+    const B = R.filter(bad), G = R.filter((r) => !bad(r));
+    const sphB = [[0, 250, '< 250'], [250, 300, '250–299'], [300, 350, '300–349'], [350, 1e9, '350+']];
+    const minB = [[0, 30, '< 30 min'], [30, 45, '30–44 min'], [45, 60, '45–59 min'], [60, 1e9, '60+ min']];
+    const rowsSph = sphB.map(([a, b, l]) => { const x = R.filter((r) => r.sph >= a && r.sph < b); return [l, x.length, x.filter(bad).length]; }).filter((r) => r[1]);
+    const rowsMin = minB.map(([a, b, l]) => { const x = B.filter((r) => r.min >= a && r.min < b); return [l, x.length]; });
+    const byProf = {}; for (const r of R) { const k = r.profile || 'unknown'; (byProf[k] = byProf[k] || [0, 0, 0])[0]++; if (bad(r)) byProf[k][1]++; byProf[k][2] += r.sph || 0; }
+    // recommendation: highest searches/hour band with a ban rate of 20% or less
+    let safe = null; for (const [l, n, b] of rowsSph) if (n >= 2 && b / n <= 0.2) safe = l;
+    const banMinAvg = avg(B, 'min'), tight = B.length >= 3 && B.filter((r) => Math.abs(r.min - banMinAvg) <= 6).length / B.length >= 0.7;
+    let rec = '';
+    if (safe) rec += `✅ Runs at <b>${safe}</b> searches/hour got stopped ${pct(rowsSph.find((r) => r[0] === safe)[2], rowsSph.find((r) => r[0] === safe)[1])} of the time — the fastest band that stayed safe. `;
+    if (avg(B, 'sph') && avg(G, 'sph')) rec += `Stopped runs averaged <b>${avg(B, 'sph')}/h</b>, clean runs <b>${avg(G, 'sph')}/h</b>. `;
+    if (tight) rec += `Bans cluster around <b>${banMinAvg} min</b> — try runs of ~${Math.max(20, banMinAvg - 10)} min with a rest (Smart cycles).`;
+    else if (B.length) rec += `Bans don't cluster at one run length, so speed matters more than time.`;
+    $('banBox').innerHTML = `<div class="label grp" style="margin-top:6px">🔬 Soft-ban analysis · ${R.length} runs · ${B.length} stopped by EA (${pct(B.length, R.length)})</div>
+      <table class="bt"><tr><th>Searches/h</th><th>Runs</th><th>Stopped</th></tr>${rowsSph.map(([l, n, b]) => `<tr><td>${l}</td><td>${n}</td><td class="${b / n > 0.3 ? 'neg' : ''}">${b} (${pct(b, n)})</td></tr>`).join('')}</table>
+      <table class="bt"><tr><th>Stopped after</th><th>Runs</th></tr>${rowsMin.map(([l, n]) => `<tr><td>${l}</td><td>${n}</td></tr>`).join('')}</table>
+      <table class="bt"><tr><th>Preset / profile</th><th>Runs</th><th>Stopped</th><th>Avg /h</th></tr>${Object.entries(byProf).map(([k, [n, b, sp]]) => `<tr><td>${esc(PNAME[k] || k)}</td><td>${n}</td><td>${b} (${pct(b, n)})</td><td>${Math.round(sp / n) || '—'}</td></tr>`).join('')}</table>
+      ${rec ? `<div class="rec">${rec}</div>` : ''}<p class="small" style="margin-top:6px">"Stopped" = CAPTCHA, server error, or stopped by itself. A pattern, not proof — more runs make it more reliable.</p>`;
+  }
   function drawChart(runs) {
+    drawBans(runs);
     const R = runs.slice(-20); if (!R.length) { $('runChart').innerHTML = ''; return; }
     const W = 340, H = 150, P = 24, bw = (W - P) / R.length, maxM = Math.max(60, ...R.map((r) => r.min || 0));
     const bars = R.map((r, i) => { const h = ((r.min || 0) / maxM) * (H - P - 10), x = P + i * bw + 2, y = H - P - h; const bad = ['captcha', 'server', 'self'].includes(r.reason);
@@ -362,6 +390,9 @@
 
   $('coinBox').onclick = () => { $('coinsSub').textContent = 'asking EA…'; send('coins', { now: true }, true); };
   $('coinEv').addEventListener('click', (e) => { const b = e.target.closest('[data-ce]'); if (b) send('coins', { every: +b.dataset.ce }); });
+  $('dsOn').onclick = () => { const on = $('dsOn').getAttribute('aria-checked') !== 'true'; $('dsOn').setAttribute('aria-checked', on); send('daily', { on, at: $('dsAt').value }); };
+  $('dsSave').onclick = () => send('daily', { on: $('dsOn').getAttribute('aria-checked') === 'true', at: $('dsAt').value });
+  $('dsNow').onclick = () => send('daily', { now: true });
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
   const MLAB = ['Wait Time Between Each Search', 'How Many Searches For Each Cycle', 'Pause Time Between Each Cycle'];
   const mLines = (vals) => vals.map((v, i) => `<span class="ml"><span>${MLAB[i]}</span><b>${v}</b></span>`).join('');
@@ -399,6 +430,7 @@
     $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
     for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
     silentLabel();
+    if (s.dailyCfg && document.activeElement !== $('dsAt')) { $('dsOn').setAttribute('aria-checked', !!s.dailyCfg.on); $('dsAt').value = s.dailyCfg.at || '23:30'; }
     const real = s.coinsReal != null && s.coinsAt && s.coinsAt > Date.now() - 600000;
     $('coinsR').textContent = real ? fmt(s.coinsReal) : fmt(s.coins);
     $('coinsSub').textContent = real ? 'EA · ' + ago(s.coinsAt) + (s.coins != null && s.coins !== s.coinsReal ? ' · Web App ' + fmt(s.coins) : '') : 'Web App · tap to ask EA';
@@ -414,7 +446,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v25 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v26 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
