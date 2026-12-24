@@ -36,7 +36,7 @@
     else if (m.k === 'event') {
       if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); }
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
-    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) { toast(m.d.text); if (/^🔑 PC got it|^⚠️|^🔐 Sent to EA/.test(m.d.text) && typeof siPending !== 'undefined') { siPending = 0; if ($('siTx')) $('siTx').textContent = m.d.text; } } if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) drawDeals(m.d.deals); if (m.d.more) onMore(m.d.more); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
+    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) { toast(m.d.text); if (/^🔑 PC got it|^⚠️|^🔐 Sent to EA/.test(m.d.text) && typeof siPending !== 'undefined') { siPending = 0; if ($('siTx')) $('siTx').textContent = m.d.text; } } if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) { drawDeals(m.d.deals); drawDov(); } if (m.d.more) onMore(m.d.more); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
     else if (m.k === 'schema') { if (!schema || m.t >= schema.t) { schema = { t: m.t, fields: m.d.fields || [] }; ls.set('mr.schema', schema); drawSettings(); } }
     else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
   };
@@ -234,6 +234,16 @@
       <div class="dgrid">${list.map((r) => `<div class="dcard ${ST(r.status)}">${r.img ? `<img src="${esc(r.img)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : '<div class="noimg">🃏</div>'}
         <div class="dn">${esc(r.color || '')} ${esc(r.name)}</div><div class="dp num">${fmt(r.buy)}</div><div class="dpr num ${r.profit > 0 ? 'pos' : ''}">+${fmt(r.profit)}</div><div class="tag ${ST(r.status) === 'won' ? 'ok' : ST(r.status) === 'lost' ? 'bad' : ''}">${esc(r.status)}</div>${r.t ? `<div class="dt">${new Date(r.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>` : ''}</div>`).join('') || '<div class="empty">Nothing here.</div>'}</div>`;
   };
+  // ---- Deals Overview popup (same as Minty's: this run's deals) ----
+  const drawDov = () => {
+    if ($('dov').hidden || !dealsData) return;
+    const sum = dealsData.sum || {}, rows = dealsData.session && dealsData.session.length ? dealsData.session : (dealsData.rows || []).slice(0, 60);
+    $('dovSum').innerHTML = ['WON', 'LOST', 'DISCARDED', 'EXCLUDED'].map((k) => { const x = sum[k] || { n: rows.filter((r) => String(r.status).toUpperCase().includes(k)).length }; return `<div><span>${k}</span><b>${x.n}</b>${x.v != null ? `<i>${fmt(x.v)}</i>` : ''}</div>`; }).join('');
+    $('dovList').innerHTML = rows.map((r, i) => `<div class="dov-r" data-di="${i}">${r.img ? `<img src="${esc(r.img)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : '<div class="noimg">🃏</div>'}<div style="min-width:0"><div class="nm">${esc(r.name)}</div><div class="cl">${esc(r.color || '')}</div></div><div class="num">${fmt(r.buy)}</div><div class="num ${r.profit > 0 ? 'pos' : ''}">${r.profit ? '+' + fmt(r.profit) : '—'}</div><div class="st ${ST(r.status)}">${esc(r.status)}</div></div>`).join('') || '<div class="empty">No deals in this run yet.</div>';
+  };
+  $('dealsTile').onclick = () => { $('dov').hidden = false; drawDov(); send('deals', { overview: true }, true); };
+  $('dovX').onclick = () => ($('dov').hidden = true);
+  $('dov').addEventListener('click', (e) => { if (e.target.id === 'dov') $('dov').hidden = true; });
   $('dealsList').addEventListener('click', (e) => { const b = e.target.closest('[data-df]'); if (b) { dealFilter = b.dataset.df; drawDeals(); } });
   $('dealsBtn').onclick = () => { $('dealsBtn').textContent = 'Reading…'; send('deals', null, true); setTimeout(() => ($('dealsBtn').textContent = '↻ Load'), 8000); };
   $('freshBtn').onclick = () => { $('fresh').style.display = ''; $('fresh').textContent = 'Reading…'; send('fresh', null, true); };
@@ -446,7 +456,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v26 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v27 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
