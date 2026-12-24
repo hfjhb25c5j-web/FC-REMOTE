@@ -36,7 +36,7 @@
     else if (m.k === 'event') {
       if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); }
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
-    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) toast(m.d.text); if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) drawDeals(m.d.deals); if (m.d.more) onMore(m.d.more); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
+    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) { toast(m.d.text); if (/^🔑 PC got it|^⚠️|^🔐 Sent to EA/.test(m.d.text) && typeof siPending !== 'undefined') { siPending = 0; if ($('siTx')) $('siTx').textContent = m.d.text; } } if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) drawDeals(m.d.deals); if (m.d.more) onMore(m.d.more); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
     else if (m.k === 'schema') { if (!schema || m.t >= schema.t) { schema = { t: m.t, fields: m.d.fields || [] }; ls.set('mr.schema', schema); drawSettings(); } }
     else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
   };
@@ -128,12 +128,15 @@
   const doOpen = (el) => { if (st && (st.running || st.paused)) return toast('The bot is running — not reloading the Web App'); if (!twoTap('open', st && st.noTab ? 'Tap again to open the Web App on the PC' : 'Tap again to reload the Web App on the PC', el)) return; send('open'); };
   const doLogin = (el) => { if (!twoTap('login', 'Tap again to log in — this kicks FC out on the console/phone', el)) return; send('login'); };
   $('openBtn').onclick = (e) => doOpen(e.currentTarget);
+  let siPending = 0;
   $('siEmail').value = ls.get('mr.email', '');
   $('siBtn').onclick = () => {
     const email = $('siEmail').value.trim(), password = $('siPass').value;
     if (!password) return toast('Enter the password');
     if (email) ls.set('mr.email', email); // the email is kept on this phone for next time; the password never is
     send('signin', { email, password }); $('siPass').value = '';
+    siPending = Date.now(); $('siTx').textContent = '⏳ Sending to the PC…';
+    setTimeout(() => { if (siPending && Date.now() - siPending >= 19000) { siPending = 0; $('siTx').textContent = '⚠️ The PC did not answer in 20 s. Is Chrome open on the EA sign-in page? Tap ↻ and try again.'; toast('The PC did not answer — is the EA sign-in page open in Chrome?'); } }, 20000);
   };
   $('siCodeBtn').onclick = () => { const code = $('siCodeIn').value.trim(); if (!code) return toast('Enter the code'); send('code', { code }); $('siCodeIn').value = ''; };
   $('siSend').onclick = () => send('sendcode');
@@ -377,7 +380,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v22 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v23 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
