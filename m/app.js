@@ -50,17 +50,26 @@
     else if (path.startsWith('/up/')) { if (data) await takeUp(path.slice(4), data); }
     render();
   };
-  let retry = 0, rT = null;
+  // live stream of /r/<room>. iOS freezes it when the app is in the background without closing it,
+  // so a watchdog reopens it when no event or keep-alive (Firebase sends one every ~30 s) arrived for 45 s.
+  let retry = 0, rT = null, lastBeat = 0;
   const stream = () => {
-    clearTimeout(rT); if (es) es.close();
+    clearTimeout(rT); if (es) { try { es.close(); } catch { /* ignore */ } } es = null;
+    lastBeat = Date.now();
     es = new EventSource(room() + '.json');
-    es.onopen = () => { retry = 0; conn('on', 'Connected'); };
-    const handler = (e) => { try { const j = JSON.parse(e.data); if (j) onPut(j.path, j.data); } catch { /* skip */ } };
+    es.onopen = () => { retry = 0; lastBeat = Date.now(); conn('on', 'Connected'); };
+    const beat = () => { lastBeat = Date.now(); if ($('conn').textContent !== 'Connected') conn('on', 'Connected'); };
+    const handler = (e) => { beat(); try { const j = JSON.parse(e.data); if (j) onPut(j.path, j.data); } catch { /* skip */ } };
     es.addEventListener('put', handler);
-    es.addEventListener('patch', (e) => { try { const j = JSON.parse(e.data); for (const k of Object.keys(j.data || {})) onPut((j.path === '/' ? '' : j.path) + '/' + k, j.data[k]); } catch { /* skip */ } });
+    es.addEventListener('patch', (e) => { beat(); try { const j = JSON.parse(e.data); for (const k of Object.keys(j.data || {})) onPut((j.path === '/' ? '' : j.path) + '/' + k, j.data[k]); } catch { /* skip */ } });
+    es.addEventListener('keep-alive', beat);
     es.addEventListener('cancel', () => { conn('off', 'Database refused (Rules?)'); });
-    es.onerror = () => { es.close(); es = null; const w = [3, 8, 20, 45, 90][Math.min(retry++, 4)] * 1000; conn('off', 'Reconnecting…'); rT = setTimeout(() => { if (!document.hidden) stream(); }, w); };
+    es.onerror = () => { try { es.close(); } catch { /* ignore */ } es = null; const w = [2, 5, 10, 20, 40][Math.min(retry++, 4)] * 1000; conn('off', 'Reconnecting…'); rT = setTimeout(() => { if (!document.hidden) stream(); }, w); };
   };
+  const revive = () => { if (!ctx || document.hidden) return; stream(); send('hello'); };
+  setInterval(() => { if (ctx && !document.hidden && Date.now() - lastBeat > 45000) { conn('off', 'Reconnecting…'); revive(); } }, 10000);
+  window.addEventListener('pageshow', revive);
+  window.addEventListener('online', revive);
   const connect = async () => { if (!ctx) return; conn('', 'Connecting…'); stream(); send('hello'); };
 
   // ---------- outgoing ----------
@@ -380,7 +389,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v23 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v24 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
@@ -409,7 +418,7 @@
   setInterval(() => { if (ctx && !document.hidden) send('hello'); }, 45000); // keeps the PC sending live numbers while the app is on screen
   setInterval(render, 15000);
   $('refresh').onclick = () => { send('hello'); toast('Asking the PC…'); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) { if (!es) stream(); send('hello'); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) revive(); });
 
   drawSettings(); drawDeals(); showBotSub(); applyLang(ls.get('mr.lang', 'en'));
   const s0 = secretFrom(location.hash) || ls.get('mr.secret', null), d0 = dbFrom(location.hash) || ls.get('mr.db', null);
