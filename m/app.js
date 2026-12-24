@@ -288,17 +288,42 @@
   // ---- real profit / transfer list ----
   let salesCache = ls.get('mr.sales', []);
   const cardImg = (name) => { const d = (dealsData && dealsData.rows || []).find((r) => r.img && name && r.name.startsWith(name.split(' ').pop())); return d ? d.img : null; };
+  const pimg = (x) => cardImg(x.name) || x.img;
   function drawPile(p, sl) {
-    salesCache = sl; ls.set('mr.sales', sl);
+    pileData = p; salesCache = sl; ls.set('mr.sales', sl);
     const active = (p.items || []).filter((x) => x.ts === 'active'), sold = (p.items || []).filter((x) => x.ts === 'closed' && x.bid > 0), expired = (p.items || []).filter((x) => x.ts === 'expired');
     const left = (sec) => (sec > 0 ? (sec >= 3600 ? Math.floor(sec / 3600) + 'h ' : '') + Math.floor((sec % 3600) / 60) + 'm left' : 'ending');
     const row = (img, name, meta, val, cls) => `<div class="pitem">${img ? `<img src="${esc(img)}" referrerpolicy="no-referrer" alt="">` : ''}<div class="pi"><div class="pn">${esc(name)}</div><div class="pm">${meta}</div></div><div class="pv ${cls || ''}">${val}</div></div>`;
     const totalNet = sl.reduce((a, x) => a + x.net, 0);
     $('pileBox').innerHTML = `<div class="dstats"><div><b>${active.length}</b><span>listed</span></div><div><b>${sl.length}</b><span>sold (all)</span></div><div><b class="${totalNet >= 0 ? 'pos' : 'neg'}">${totalNet >= 0 ? '+' : ''}${fmt(totalNet)}</b><span>real profit</span></div></div>`
-      + (active.length ? `<div class="label grp" style="margin-top:12px">Listed now</div>` + active.map((x) => row(cardImg(x.name), x.name + (x.rating ? ' (' + x.rating + ')' : ''), 'bought ' + fmt(x.bought) + ' · ' + left(x.exp), fmt(x.bin))).join('') : '')
-      + (expired.length ? `<div class="label grp" style="margin-top:12px">Expired (the bot relists)</div>` + expired.map((x) => row(cardImg(x.name), x.name, 'bought ' + fmt(x.bought), fmt(x.bin))).join('') : '')
+      + (active.length ? `<div class="label grp" style="margin-top:12px">Listed now</div>` + active.map((x) => row(pimg(x), x.name + (x.rating ? ' (' + x.rating + ')' : ''), 'bought ' + fmt(x.bought) + ' · ' + left(x.exp) + ' · net if sold ' + ((Math.floor(x.bin * 0.95) - x.bought) >= 0 ? '+' : '') + fmt(Math.floor(x.bin * 0.95) - x.bought), fmt(x.bin))).join('') : '')
+      + (expired.length ? `<div class="label grp" style="margin-top:12px">Expired (the bot relists)</div>` + expired.map((x) => row(pimg(x), x.name + (x.rating ? ' (' + x.rating + ')' : ''), 'bought ' + fmt(x.bought) + ' · not sold, waiting for relist', fmt(x.bin))).join('') : '')
       + (sl.length ? `<div class="label grp" style="margin-top:12px">Sales</div>` + sl.slice(0, 60).map((x) => row(x.img || cardImg(x.name), x.name + (x.rating ? ' (' + x.rating + ')' : ''), 'bought ' + fmt(x.bought) + ' · sold ' + fmt(x.sold) + ' · ' + new Date(x.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), (x.net >= 0 ? '+' : '') + fmt(x.net), x.net >= 0 ? 'pos' : 'neg')).join('') : '<div class="empty">No sales recorded yet.</div>');
   }
+  let pileData = null;
+  const _drawPile = drawPile;
+  // export: every card listed and not sold (listed now + expired), with images, as a page and a spreadsheet file
+  const exportPile = async () => {
+    if (!pileData) return toast('Tap Load first');
+    const rows = (pileData.items || []).filter((x) => x.ts === 'active' || x.ts === 'expired');
+    if (!rows.length) return toast('Nothing listed right now');
+    const left = (sec) => (sec > 0 ? Math.floor(sec / 60) + ' min' : sec === -1 ? 'ended' : '—');
+    const net = (x) => Math.floor((x.bin || 0) * 0.95) - (x.bought || 0);
+    const when = new Date().toLocaleString();
+    const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unsold cards ${when}</title>
+<style>body{font:15px -apple-system,system-ui,sans-serif;background:#15191d;color:#fcfcfc;margin:0;padding:16px}h1{font-size:20px}p{color:#9aa8b8}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}.c{background:#2d3849;border:1px solid #00adb5;border-radius:12px;padding:10px}
+.c img{width:100%;aspect-ratio:1;object-fit:contain;background:#0e1517;border-radius:8px}.n{font-weight:700;margin-top:6px}.k{display:flex;justify-content:space-between;font-size:13px;color:#cfd8e3;margin-top:3px}.pos{color:#7ff0c2}.neg{color:#ef5350}</style></head><body>
+<h1>Unsold cards on the transfer market</h1><p>${rows.length} cards · exported ${when} · net = price × 0.95 − purchase</p><div class="g">${rows.map((x) => `<div class="c"><img src="${esc(pimg(x) || '')}" alt=""><div class="n">${esc(x.name || '?')} ${x.rating ? '(' + x.rating + ')' : ''}</div>
+<div class="k"><span>Bought</span><b>${fmt(x.bought)}</b></div><div class="k"><span>Buy Now</span><b>${fmt(x.bin)}</b></div><div class="k"><span>Start bid</span><b>${fmt(x.start)}</b></div>
+<div class="k"><span>Net if sold</span><b class="${net(x) >= 0 ? 'pos' : 'neg'}">${net(x) >= 0 ? '+' : ''}${fmt(net(x))}</b></div><div class="k"><span>${x.ts === 'expired' ? 'Expired' : 'Time left'}</span><b>${x.ts === 'expired' ? 'relist' : left(x.exp)}</b></div></div>`).join('')}</div></body></html>`;
+    const csv = 'Player,Rating,Bought,Buy Now,Start bid,Net if sold,Status,Minutes left,Image\n' + rows.map((x) => [x.name, x.rating, x.bought, x.bin, x.start, net(x), x.ts === 'expired' ? 'expired' : 'listed', x.exp > 0 ? Math.floor(x.exp / 60) : '', pimg(x) || ''].map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    const files = [new File([html], 'unsold-cards-' + stamp + '.html', { type: 'text/html' }), new File(['\ufeff' + csv], 'unsold-cards-' + stamp + '.csv', { type: 'text/csv' })];
+    try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: 'Unsold cards' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
+  };
+  $('pileExport').onclick = exportPile;
   $('pileBtn').onclick = () => { $('pileBtn').textContent = 'Reading…'; send('pile', null, true); setTimeout(() => ($('pileBtn').textContent = '↻ Load'), 6000); };
   // ---- notifications (ntfy app) ----
   $('pushOn').onclick = () => { const on = $('pushOn').getAttribute('aria-checked') !== 'true'; $('pushOn').setAttribute('aria-checked', on); send('push', { on }); };
@@ -389,7 +414,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v24 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v25 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
