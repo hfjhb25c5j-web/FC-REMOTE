@@ -108,6 +108,10 @@
   const num = (v) => { const s = String(v).trim().toUpperCase().replace(/,/g, ''); const m = s.match(/^([\d.]+)\s*([KM]?)$/); return m ? Math.round(+m[1] * (m[2] === 'M' ? 1e6 : m[2] === 'K' ? 1e3 : 1)) : NaN; };
   $('rStd').onclick = () => { $('rMin').value = '850,000'; if (st && st.coins) $('rMax').value = fmt(st.coins); };
   $('rSet').onclick = () => { const a = num($('rMin').value), b = num($('rMax').value); if (!(a >= 0 && b > a)) return toast('Enter min and max (e.g. 850K and 10.3M)'); send('range', { min: a, max: b }); };
+  $('rcOn').onclick = () => { const on = $('rcOn').getAttribute('aria-checked') !== 'true'; $('rcOn').setAttribute('aria-checked', on); send('resumeCoins', { on }); };
+  const limSend = (on) => { const v = num($('limSph').value || '300'); if (!(v >= 60)) return toast('At least 60 searches/hour'); send('limit', { on, sph: v }); };
+  $('limOn').onclick = () => { const on = $('limOn').getAttribute('aria-checked') !== 'true'; $('limOn').setAttribute('aria-checked', on); limSend(on); };
+  $('limSave').onclick = () => limSend($('limOn').getAttribute('aria-checked') === 'true');
   $('sbSet').onclick = () => { const v = num($('sb').value || '0'); if (!(v >= 0)) return toast('Enter a number, 0 = off'); send('stopBelow', { value: v }); };
   const drawShot = () => { if (!shot) return; $('shotBox').innerHTML = `<img class="shot" src="${shot.img}" alt="PC screen"><div class="small" style="margin-top:6px">${ago(shot.t)} · tap to enlarge</div>`; $('shotBox').querySelector('img').onclick = () => { $('viewImg').src = shot.img; $('viewer').hidden = false; }; };
   $('viewer').onclick = () => ($('viewer').hidden = true);
@@ -489,7 +493,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v30 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v31 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
@@ -506,6 +510,9 @@
       if ($('presets').dataset.h !== html) { $('presets').innerHTML = html; $('presets').dataset.h = html; }
     }
     $('profNote').innerHTML = s.profile && s.profile.wait ? '<span class="n" style="color:var(--tx)">In the bot now (Settings → Auto Buyer)' + (s.profile.readAt ? ' · read ' + new Date(s.profile.readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') + '</span>' + mLines([s.profile.wait, s.profile.cycle, s.profile.pause]) : 'Not read yet — the values are read from the bot\'s Settings the next time the Web App loads while the bot is stopped.';
+    $('rcOn').setAttribute('aria-checked', !!s.resumeCoins); $('rcTx').textContent = s.coinWait ? '⏳ Waiting for the balance to reach ' + fmt(Math.round((s.stopBelow || 0) * 1.1)) + '…' : '';
+    if (s.limit) { $('limOn').setAttribute('aria-checked', !!s.limit.on); if (document.activeElement !== $('limSph')) $('limSph').value = s.limit.sph; }
+    $('limTx').textContent = s.limitUntil ? '⏸ Paused by the limiter — resumes at ' + new Date(s.limitUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
     if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
     const off = !s._t ? 'No word from the PC yet. Tap ↻ and wait up to 30 s — Chrome must be open on the PC.' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : '';
     $('offline').hidden = !off; $('offTxt').textContent = off;
