@@ -464,7 +464,8 @@
     if (showWa) { $('waTitle').textContent = s.noTab ? 'Web App is closed' : 'Logged out'; $('waTx').textContent = s.noTab ? 'Open it on the PC from here.' : 'Press the Web App Login button from here.'; $('waBtn').textContent = s.noTab ? '🌐 Open' : '🔐 Log in'; }
     $('hero').className = 'mp st ' + (s.running ? 'run' : kind);
     $('pgBox').className = 'mp pg' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
-    $('seen').textContent = s._t ? 'updated ' + ago(s._t) : '';
+    const stale = s._t && Date.now() - s._t > 150000;
+    $('seen').textContent = s._t ? (stale ? '⚠️ PC not answering since ' + new Date(s._t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' — Chrome closed or PC asleep. The watchdog restarts Chrome within ~2 min.' : 'updated ' + ago(s._t)) : '';
     $('runMin').textContent = s.runMin != null ? s.runMin + ' min' : '—';
     $('runMin').className = 'num' + (s.runMin >= 45 ? ' hot' : '');
     const pct = s.runMin != null ? Math.min(100, (s.runMin / 60) * 100) : 0;
@@ -488,7 +489,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v28 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v29 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
