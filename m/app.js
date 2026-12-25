@@ -424,7 +424,7 @@
   window.addEventListener('touchmove', (e) => { if (ptrY == null) return; const dy = e.touches[0].clientY - ptrY; $('ptr').style.transform = `translate(-50%,${Math.min(10, dy - 60)}px)`; $('ptr').textContent = dy > 80 ? '↻ Release to refresh' : '↓ Pull to refresh'; }, { passive: true });
   window.addEventListener('touchend', (e) => { if (ptrY == null) return; const dy = (e.changedTouches[0].clientY - ptrY); $('ptr').style.transform = 'translate(-50%,-60px)'; if (dy > 80) { send('hello'); toast('Refreshing…'); } ptrY = null; });
   // ---- language ----
-  const HE = { 'Live': 'חי', 'Feed': 'פיד', 'Bot': 'בוט', 'Setup': 'הגדרות', 'Start': 'הפעל', 'Pause': 'השהה', 'Stop': 'עצור', 'Status': 'סטטוס', 'Profit': 'רווח', 'Deals': 'דילים', 'Daily Profit': 'רווח יומי', 'Coins': 'מטבעות', 'Real profit today': 'רווח אמיתי היום', 'On transfer list': 'ברשימת ההעברות', 'Buy Now': 'Buy Now', 'Preset': 'פריסט', 'PC screen': 'מסך המחשב', 'Latest': 'אחרונים', 'See all': 'הכל', 'All deals': 'כל הדילים', 'Transfer list & sales': 'רשימת העברות ומכירות', 'Run history': 'היסטוריית ריצות', 'Bot log': 'לוג הבוט', 'Price Freshness': 'רעננות מחירים', 'Feed ': 'פיד', 'Filters': 'פילטרים', 'Settings': 'הגדרות', 'Exclude': 'החרגות', 'Search filters': 'פילטרי חיפוש', 'Excluded players': 'שחקנים מוחרגים', 'Bot settings': 'הגדרות הבוט', 'Presets in the bot': 'פריסטים בבוט', 'Manual values': 'ערכים ידניים', 'Buy Now range': 'טווח Buy Now', 'Smart cycles': 'מחזורים חכמים', 'Web App on the PC': 'ה־Web App במחשב', 'Load': 'טען', '↻ Load': '↻ טען', 'Save': 'שמור', 'Set': 'קבע', 'Search': 'חפש', 'Clear': 'נקה', 'Copy': 'העתק', 'Send a test': 'שלח בדיקה', 'Unpair': 'נתק', '↻ Reset': '↻ איפוס', 'View all': 'הצג הכל', '📸 Take': '📸 צלם', 'Save filters': 'שמור פילטרים', 'Save cycles': 'שמור מחזורים', 'Save schedule': 'שמור תזמון', 'Save goals': 'שמור יעדים', 'Set range': 'קבע טווח', 'Close': 'סגור', 'Sign in': 'התחבר', 'Verify': 'אמת' };
+  const HE = { 'Real today': 'רווח אמיתי היום', 'Listed': 'ברשימה', 'Searches': 'חיפושים', 'Duration': 'משך', 'Deals ›': 'דילים ›', 'Live': 'חי', 'Feed': 'פיד', 'Bot': 'בוט', 'Setup': 'הגדרות', 'Start': 'הפעל', 'Pause': 'השהה', 'Stop': 'עצור', 'Status': 'סטטוס', 'Profit': 'רווח', 'Deals': 'דילים', 'Daily Profit': 'רווח יומי', 'Coins': 'מטבעות', 'Real profit today': 'רווח אמיתי היום', 'On transfer list': 'ברשימת ההעברות', 'Buy Now': 'Buy Now', 'Preset': 'פריסט', 'PC screen': 'מסך המחשב', 'Latest': 'אחרונים', 'See all': 'הכל', 'All deals': 'כל הדילים', 'Transfer list & sales': 'רשימת העברות ומכירות', 'Run history': 'היסטוריית ריצות', 'Bot log': 'לוג הבוט', 'Price Freshness': 'רעננות מחירים', 'Feed ': 'פיד', 'Filters': 'פילטרים', 'Settings': 'הגדרות', 'Exclude': 'החרגות', 'Search filters': 'פילטרי חיפוש', 'Excluded players': 'שחקנים מוחרגים', 'Bot settings': 'הגדרות הבוט', 'Presets in the bot': 'פריסטים בבוט', 'Manual values': 'ערכים ידניים', 'Buy Now range': 'טווח Buy Now', 'Smart cycles': 'מחזורים חכמים', 'Web App on the PC': 'ה־Web App במחשב', 'Load': 'טען', '↻ Load': '↻ טען', 'Save': 'שמור', 'Set': 'קבע', 'Search': 'חפש', 'Clear': 'נקה', 'Copy': 'העתק', 'Send a test': 'שלח בדיקה', 'Unpair': 'נתק', '↻ Reset': '↻ איפוס', 'View all': 'הצג הכל', '📸 Take': '📸 צלם', 'Save filters': 'שמור פילטרים', 'Save cycles': 'שמור מחזורים', 'Save schedule': 'שמור תזמון', 'Save goals': 'שמור יעדים', 'Set range': 'קבע טווח', 'Close': 'סגור', 'Sign in': 'התחבר', 'Verify': 'אמת' };
   const applyLang = (lang) => {
     document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr'; document.documentElement.lang = lang;
     document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
@@ -447,7 +447,8 @@
   const ICON = { warn: '⚠️', deal: '🎯', info: '•' };
   const esc = (t) => String(t ?? '').replace(/[<&"]/g, (c) => (c === '<' ? '&lt;' : c === '&' ? '&amp;' : '&quot;'));
   const splitIcon = (t) => { const m = String(t).match(/^([^\w\s(]{1,4})\s+([\s\S]*)$/u); return m ? [m[1], m[2]] : [null, String(t)]; };
-  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); return `<div class="ev ${e.e || ''}"><div class="ico">${ic || ICON[e.e] || '•'}</div><div class="body"><div class="t">${esc(tx)}</div>${e.img ? `<img class="evimg" src="${esc(e.img)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : ''}<time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
+  const evName = (t) => { const m = String(t || '').match(/(?:Bought|Deal:|Sold)\s+(.+?)\s*(?:\(\d+\))?\s*(?:·|for\b)/); return m ? m[1] : null; };
+  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); const img = e.img || (e.e === 'deal' && evName(e.text) ? cardImg(evName(e.text)) : null); return `<div class="ev ${e.e || ''}">${img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;ico&quot;>${ic || '•'}</div>'">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`}<div class="body"><div class="t">${esc((img ? ic + ' ' : '') + tx)}</div><time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
 
   function render() {
     const s = st || {};
@@ -466,10 +467,10 @@
     const showWa = !!(s._t && (s.noTab || s.login) && (!si || si.webapp));
     $('waCard').hidden = !showWa;
     if (showWa) { $('waTitle').textContent = s.noTab ? 'Web App is closed' : 'Logged out'; $('waTx').textContent = s.noTab ? 'Open it on the PC from here.' : 'Press the Web App Login button from here.'; $('waBtn').textContent = s.noTab ? '🌐 Open' : '🔐 Log in'; }
-    $('hero').className = 'mp st ' + (s.running ? 'run' : kind);
+    $('hero').className = 'mp st hero ' + (s.running ? 'run' : kind);
     $('pgBox').className = 'mp pg' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
     const stale = s._t && Date.now() - s._t > 150000;
-    $('seen').textContent = s._t ? (stale ? '⚠️ PC not answering since ' + new Date(s._t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' — Chrome closed or PC asleep. The watchdog restarts Chrome within ~2 min.' : 'updated ' + ago(s._t)) : '';
+    $('seen').textContent = s._t ? (stale ? '⚠️ PC not answering since ' + new Date(s._t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' — Chrome closed or PC asleep. The watchdog restarts Chrome within ~2 min.' : ago(s._t)) : '';
     $('runMin').textContent = s.runMin != null ? s.runMin + ' min' : '—';
     $('runMin').className = 'num' + (s.runMin >= 45 ? ' hot' : '');
     const pct = s.runMin != null ? Math.min(100, (s.runMin / 60) * 100) : 0;
@@ -493,7 +494,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v31 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v32 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
