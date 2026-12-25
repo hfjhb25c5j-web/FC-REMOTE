@@ -364,6 +364,37 @@
   $('pileExport').onclick = exportPile;
   $('pileBtn').onclick = () => { $('pileBtn').textContent = 'Reading…'; send('pile', null, true); setTimeout(() => ($('pileBtn').textContent = '↻ Load'), 6000); };
   // ---- notifications (ntfy app) ----
+  // ---- Web Push (our own notifications) ----
+  const WPC = [['deal', '🎯 Deals found / bought'], ['sale', '💰 Cards sold'], ['warn', '⚠️ CAPTCHA, soft ban, errors, logged out'], ['status', '🤖 Bot started / stopped'], ['daily', '📊 Daily summary']];
+  const b64d = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };
+  let swReg = null;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((r) => { swReg = r; drawWp(); }).catch(() => {});
+  const wpSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  function drawWp() {
+    const w = st && st.wpush, mine = ls.get('mr.wpEnd', ''), on = !!(w && mine && w.ends.some((e) => mine.endsWith(e)) && typeof Notification !== 'undefined' && Notification.permission === 'granted');
+    if (!wpSupported()) $('wpTx').innerHTML = navigator.standalone === false || !window.matchMedia('(display-mode: standalone)').matches ? 'On iPhone, notifications only work from the Home Screen app: Safari → Share → <b>Add to Home Screen</b>, then open MR Remote from there.' : 'This browser does not support push notifications.';
+    else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') $('wpTx').innerHTML = 'Notifications are blocked. iPhone: Settings → Notifications → <b>MR Remote</b> → Allow.';
+    else $('wpTx').innerHTML = on ? '✅ <b>On.</b> You get these even when the app is closed (PC must be on).' : 'Straight from your PC to this app — even when the app is closed. No other app needed.';
+    $('wpOn').hidden = on; $('wpOff').hidden = $('wpTest').hidden = !on;
+    const cats = (w && w.cats) || {};
+    $('wpCats').innerHTML = on ? WPC.map(([k, l]) => `<div class="row" style="justify-content:space-between;padding:6px 0"><span>${l}</span><button class="switch" role="switch" data-wpc="${k}" aria-checked="${cats[k] !== false}"><i></i></button></div>`).join('') : '';
+  }
+  $('wpOn').onclick = async () => {
+    if (!wpSupported()) return drawWp();
+    if (!st || !st.wpush || !st.wpush.key) return toast('Waiting for the PC… make sure it is connected (extension 1.15+)');
+    try {
+      const p = await Notification.requestPermission(); if (p !== 'granted') { drawWp(); return toast('Notifications not allowed'); }
+      const reg = swReg || (await navigator.serviceWorker.ready);
+      let sub = await reg.pushManager.getSubscription();
+      if (sub && sub.options && sub.options.applicationServerKey && btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== st.wpush.key) { await sub.unsubscribe(); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64d(st.wpush.key) });
+      const j = sub.toJSON(); ls.set('mr.wpEnd', j.endpoint); send('wpush', { sub: { endpoint: j.endpoint, keys: j.keys } });
+      setTimeout(() => send('wpush', { test: true }), 1500);
+    } catch (e) { toast('Could not turn on: ' + e.message); }
+  };
+  $('wpTest').onclick = () => send('wpush', { test: true });
+  $('wpOff').onclick = async () => { const e = ls.get('mr.wpEnd', ''); if (e) send('wpush', { off: e.slice(-24) }); ls.set('mr.wpEnd', ''); try { const s2 = await (swReg && swReg.pushManager.getSubscription()); if (s2) await s2.unsubscribe(); } catch (x) { /* ok */ } };
+  $('wpCats').addEventListener('click', (e) => { const b = e.target.closest('[data-wpc]'); if (!b) return; const on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', on); send('wpush', { cats: { [b.dataset.wpc]: on } }); });
   $('pushOn').onclick = () => { const on = $('pushOn').getAttribute('aria-checked') !== 'true'; $('pushOn').setAttribute('aria-checked', on); send('push', { on }); };
   $('pushTest').onclick = () => send('push', { on: true, test: true });
   $('pushCopy').onclick = () => { if ($('pushTopic').value) { navigator.clipboard.writeText($('pushTopic').value).then(() => toast('Topic copied — paste it in the ntfy app')); } };
@@ -447,6 +478,7 @@
     document.querySelectorAll('[data-ce]').forEach((b) => b.classList.toggle('on', +b.dataset.ce === (s.coinEvery || 0)));
     const sa = s.sales; $('realP').textContent = sa ? (sa.net >= 0 ? '+' : '') + fmt(sa.net) : '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : ''); $('realSub').textContent = sa ? sa.n + ' sold today' : '';
     $('listedN').textContent = s.listed != null ? s.listed : '—'; $('listedV').textContent = s.listedValue ? fmt(s.listedValue) + ' total' : '';
+    drawWp();
     if (s.push) { $('pushOn').setAttribute('aria-checked', !!s.push.on); $('pushTopic').value = s.push.topic || ''; }
     document.body.classList.toggle('stale', !!(s._t && Date.now() - s._t > 120000));
     drawMore(s.more);
@@ -456,7 +488,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v27 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v28 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
