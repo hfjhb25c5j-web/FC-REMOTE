@@ -106,6 +106,16 @@
     if (p) { if (st && (st.running || st.paused)) return toast('Stop the bot first — profiles change only while stopped'); if (!twoTap('p' + p.dataset.prof, 'Tap again to switch to ' + p.querySelector('.n').textContent, p)) return; send('profile', { key: p.dataset.prof }); }
   });
   const num = (v) => { const s = String(v).trim().toUpperCase().replace(/,/g, ''); const m = s.match(/^([\d.]+)\s*([KM]?)$/); return m ? Math.round(+m[1] * (m[2] === 'M' ? 1e6 : m[2] === 'K' ? 1e3 : 1)) : NaN; };
+  // edit the Buy Now range right from Live
+  $('rangeTile').onclick = () => {
+    if (st && (st.running || st.paused)) return toast('Stop the bot first — the range can only be changed while it is stopped');
+    const ed = $('rangeEd'); ed.hidden = !ed.hidden; if (ed.hidden) return;
+    if (st && st.range) { $('lrMin').value = fmt(st.range[0]); $('lrMax').value = fmt(st.range[1]); }
+    $('lrMin').focus();
+  };
+  $('lrX').onclick = () => ($('rangeEd').hidden = true);
+  $('lrBal').onclick = () => { const c = st && (st.coinsReal || st.coins); if (c) $('lrMax').value = fmt(c); };
+  $('lrSet').onclick = () => { const a = num($('lrMin').value), b = num($('lrMax').value); if (!(a >= 0 && b > a)) return toast('Max must be bigger than min'); if (st && st.coinsReal && b > st.coinsReal) toast('Note: max is above your balance (' + fmt(st.coinsReal) + ')'); send('range', { min: a, max: b }); $('rangeEd').hidden = true; };
   $('rStd').onclick = () => { $('rMin').value = '850,000'; if (st && st.coins) $('rMax').value = fmt(st.coins); };
   $('rSet').onclick = () => { const a = num($('rMin').value), b = num($('rMax').value); if (!(a >= 0 && b > a)) return toast('Enter min and max (e.g. 850K and 10.3M)'); send('range', { min: a, max: b }); };
   $('rcOn').onclick = () => { const on = $('rcOn').getAttribute('aria-checked') !== 'true'; $('rcOn').setAttribute('aria-checked', on); send('resumeCoins', { on }); };
@@ -494,7 +504,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v32 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v33 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
