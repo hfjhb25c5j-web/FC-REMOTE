@@ -450,16 +450,16 @@
     const age = s._t ? Date.now() - s._t : Infinity;
     const pill = $('pill'), kind = s.login || s.noTab ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
     $('pillTx').textContent = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.statusText || s.status || '—';
-    const si = s.signin;
+    const si = s.signin || (s.login && !s.noTab && s._t ? { step: 'email', webapp: true } : null);
     $('siCard').hidden = !si;
     if (si) {
       $('siErr').hidden = !si.error; $('siErr').textContent = si.error ? '⚠️ EA: ' + si.error : '';
       $('siCreds').style.display = si.step === 'code' || si.step === 'captcha' ? 'none' : 'flex';
       $('siCode').style.display = si.step === 'code' ? 'flex' : 'none';
-      $('siTx').textContent = si.step === 'captcha' ? '🧩 EA is showing a CAPTCHA. That one can only be solved on the PC.' : si.step === 'code' ? 'EA wants a verification code. Enter the code it sent you.' : 'Your EA session expired. Sign in from here — the password goes encrypted to the PC, is typed into EA\'s page and is never stored.';
+      $('siTx').textContent = si.step === 'captcha' ? '🧩 EA is showing a CAPTCHA. That one can only be solved on the PC.' : si.step === 'code' ? 'EA wants a verification code. Enter the code it sent you.' : si.webapp ? 'Logged out. Try 🔐 Log in first (often no password needed). If EA wants the password, enter it here — the PC opens EA\'s sign-in and fills it in.' : 'Your EA session expired. Sign in from here — the password goes encrypted to the PC, is typed into EA\'s page and is never stored.';
       $('siPass').style.display = si.step === 'email' || si.step === 'password' || si.step === 'unknown' ? '' : 'none';
     }
-    const showWa = !!(s._t && (s.noTab || s.login) && !si);
+    const showWa = !!(s._t && (s.noTab || s.login) && (!si || si.webapp));
     $('waCard').hidden = !showWa;
     if (showWa) { $('waTitle').textContent = s.noTab ? 'Web App is closed' : 'Logged out'; $('waTx').textContent = s.noTab ? 'Open it on the PC from here.' : 'Press the Web App Login button from here.'; $('waBtn').textContent = s.noTab ? '🌐 Open' : '🔐 Log in'; }
     $('hero').className = 'mp st ' + (s.running ? 'run' : kind);
@@ -489,7 +489,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v29 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v30 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
