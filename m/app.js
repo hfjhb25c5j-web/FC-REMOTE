@@ -384,7 +384,12 @@
   let swReg = null;
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((r) => { swReg = r; drawWp(); }).catch(() => {});
   const wpSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  let wpHealAt = 0;
   function drawWp() {
+    // the PC lost this phone (or never got it) but the phone still has its subscription: send it again by itself
+    try { const w0 = st && st.wpush, sub0 = ls.get('mr.wpSub', null);
+      if (w0 && w0.key && sub0 && sub0.endpoint && typeof Notification !== 'undefined' && Notification.permission === 'granted' && !w0.ends.some((e) => sub0.endpoint.endsWith(e)) && Date.now() - wpHealAt > 60000) { wpHealAt = Date.now(); send('wpush', { sub: sub0 }, true); }
+    } catch (e) { /* ok */ }
     const w = st && st.wpush, mine = ls.get('mr.wpEnd', ''), on = !!(w && mine && w.ends.some((e) => mine.endsWith(e)) && typeof Notification !== 'undefined' && Notification.permission === 'granted');
     if (!wpSupported()) $('wpTx').innerHTML = navigator.standalone === false || !window.matchMedia('(display-mode: standalone)').matches ? 'On iPhone, notifications only work from the Home Screen app: Safari → Share → <b>Add to Home Screen</b>, then open MR Remote from there.' : 'This browser does not support push notifications.';
     else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') $('wpTx').innerHTML = 'Notifications are blocked. iPhone: Settings → Notifications → <b>MR Remote</b> → Allow.';
@@ -402,12 +407,13 @@
       let sub = await reg.pushManager.getSubscription();
       if (sub && sub.options && sub.options.applicationServerKey && btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== st.wpush.key) { await sub.unsubscribe(); sub = null; }
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64d(st.wpush.key) });
-      const j = sub.toJSON(); ls.set('mr.wpEnd', j.endpoint); send('wpush', { sub: { endpoint: j.endpoint, keys: j.keys } });
+      const j = sub.toJSON(); ls.set('mr.wpEnd', j.endpoint); ls.set('mr.wpSub', { endpoint: j.endpoint, keys: j.keys }); send('wpush', { sub: { endpoint: j.endpoint, keys: j.keys } });
       setTimeout(() => send('wpush', { test: true }), 1500);
+      setTimeout(() => { const w = st && st.wpush; if (!(w && w.ends.some((e) => j.endpoint.endsWith(e)))) toast('⚠️ The PC did not confirm. Is it on and is the Web App open? Tap Turn on again.'); }, 20000);
     } catch (e) { toast('Could not turn on: ' + e.message); }
   };
   $('wpTest').onclick = () => send('wpush', { test: true });
-  $('wpOff').onclick = async () => { const e = ls.get('mr.wpEnd', ''); if (e) send('wpush', { off: e.slice(-24) }); ls.set('mr.wpEnd', ''); try { const s2 = await (swReg && swReg.pushManager.getSubscription()); if (s2) await s2.unsubscribe(); } catch (x) { /* ok */ } };
+  $('wpOff').onclick = async () => { const e = ls.get('mr.wpEnd', ''); if (e) send('wpush', { off: e.slice(-24) }); ls.set('mr.wpEnd', ''); ls.set('mr.wpSub', null); try { const s2 = await (swReg && swReg.pushManager.getSubscription()); if (s2) await s2.unsubscribe(); } catch (x) { /* ok */ } };
   $('wpCats').addEventListener('click', (e) => { const b = e.target.closest('[data-wpc]'); if (!b) return; const on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', on); send('wpush', { cats: { [b.dataset.wpc]: on } }); });
   $('pushOn').onclick = () => { const on = $('pushOn').getAttribute('aria-checked') !== 'true'; $('pushOn').setAttribute('aria-checked', on); send('push', { on }); };
   $('pushTest').onclick = () => send('push', { on: true, test: true });
@@ -504,7 +510,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v33 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v34 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
