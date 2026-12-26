@@ -451,6 +451,9 @@
 
   $('coinBox').onclick = () => { $('coinsSub').textContent = 'asking EA…'; send('coins', { now: true }, true); };
   $('coinEv').addEventListener('click', (e) => { const b = e.target.closest('[data-ce]'); if (b) send('coins', { every: +b.dataset.ce }); });
+  $('fchips').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; feedF = b.dataset.f; ls.set('mr.feedF', feedF); render(); });
+  // Setup groups: remember which are open (Protection open the first time)
+  { const op = ls.get('mr.grpOpen', { prot: true }); for (const d of document.querySelectorAll('details.grp')) { d.open = !!op[d.dataset.g]; d.addEventListener('toggle', () => { const o = ls.get('mr.grpOpen', {}); o[d.dataset.g] = d.open; ls.set('mr.grpOpen', o); }); } }
   $('dsOn').onclick = () => { const on = $('dsOn').getAttribute('aria-checked') !== 'true'; $('dsOn').setAttribute('aria-checked', on); send('daily', { on, at: $('dsAt').value }); };
   $('dsSave').onclick = () => send('daily', { on: $('dsOn').getAttribute('aria-checked') === 'true', at: $('dsAt').value });
   $('dsNow').onclick = () => send('daily', { now: true });
@@ -464,7 +467,10 @@
   const esc = (t) => String(t ?? '').replace(/[<&"]/g, (c) => (c === '<' ? '&lt;' : c === '&' ? '&amp;' : '&quot;'));
   const splitIcon = (t) => { const m = String(t).match(/^([^\w\s(]{1,4})\s+([\s\S]*)$/u); return m ? [m[1], m[2]] : [null, String(t)]; };
   const evName = (t) => { const m = String(t || '').match(/(?:Bought|Deal:|Sold)\s+(.+?)\s*(?:\(\d+\))?\s*(?:·|for\b)/); return m ? m[1] : null; };
-  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); const img = e.img || (e.e === 'deal' && evName(e.text) ? cardImg(evName(e.text)) : null); return `<div class="ev ${e.e || ''}">${img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`}<div class="body"><div class="t">${esc((img ? ic + ' ' : '') + tx)}</div><time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
+  const evKind = (e) => (/^💰/.test(e.text) ? 'sale' : e.e === 'deal' ? 'deal' : e.e === 'warn' || e.e === 'err' ? 'warn' : 'bot');
+  let feedF = ls.get('mr.feedF', 'all');
+  const dayLabel = (t) => { const d = new Date(t), n = new Date(); const k = (x) => x.toDateString(); if (k(d) === k(n)) return 'Today'; n.setDate(n.getDate() - 1); if (k(d) === k(n)) return 'Yesterday'; return d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' }); };
+  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); const img = e.img || (e.e === 'deal' && evName(e.text) ? cardImg(evName(e.text)) : null); return `<div class="ev ${e.e || ''} k-${evKind(e)}">${img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`}<div class="body"><div class="t">${esc((img ? ic + ' ' : '') + tx)}</div><time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
 
   function render() {
     const s = st || {};
@@ -516,7 +522,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v35 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v36 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
@@ -539,7 +545,10 @@
     if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
     const off = !s._t ? 'No word from the PC yet. Tap ↻ and wait up to 30 s — Chrome must be open on the PC.' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : '';
     $('offline').hidden = !off; $('offTxt').textContent = off;
-    $('feed').innerHTML = events.length ? events.slice(0, 60).map(evHtml).join('') : '<div class="empty">No events yet. Deals, stops and warnings show up here.</div>';
+    { const list = events.filter((e) => feedF === 'all' || evKind(e) === feedF).slice(0, 80); let last = '', h = '';
+      for (const e of list) { const dl = dayLabel(e.t); if (dl !== last) { h += `<div class="dayh">${dl}</div>`; last = dl; } h += evHtml(e); }
+      $('feed').innerHTML = h || `<div class="empty">${events.length ? 'Nothing of this kind yet.' : 'No events yet. Deals, stops and warnings show up here.'}</div>`;
+      for (const b of document.querySelectorAll('#fchips button')) b.classList.toggle('on', b.dataset.f === feedF); }
     $('feedMini').innerHTML = events.length ? events.slice(0, 3).map(evHtml).join('') : '<div class="empty">Nothing yet.</div>';
     const unread = tab === 'feed' ? 0 : events.filter((e) => e.t > seenCount).length;
     $('badge').hidden = !unread; $('badge').textContent = unread > 9 ? '9+' : unread;
