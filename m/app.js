@@ -125,7 +125,7 @@
   $('sbSet').onclick = () => { const v = num($('sb').value || '0'); if (!(v >= 0)) return toast('Enter a number, 0 = off'); send('stopBelow', { value: v }); };
   const drawShot = () => { if (!shot) return; $('shotBox').innerHTML = `<img class="shot" src="${shot.img}" alt="PC screen"><div class="small" style="margin-top:6px">${ago(shot.t)} · tap to enlarge</div>`; $('shotBox').querySelector('img').onclick = () => { $('viewImg').src = shot.img; $('viewer').hidden = false; }; };
   $('viewer').onclick = () => ($('viewer').hidden = true);
-  $('shotBtn').onclick = () => { $('shotBox').innerHTML = '<span class="small">Capturing… (the Web App tab must be the visible tab on the PC)</span>'; send('shot', null, true); };
+  $('shotBtn').onclick = () => { $('shotBox').innerHTML = '<span class="small">📸 Capturing… (the Web App tab must be the visible tab on the PC)</span>'; send('shot', null, true); };
   const REASON = { you: ['Stopped by you', 'ok'], timer: ['Cycle timer', 'ok'], coins: ['Low balance', ''], captcha: ['CAPTCHA', 'bad'], server: ['Server error', 'bad'], duration: ['Duration end', 'ok'], self: ['Stopped itself', 'bad'] };
   const PNAME = Object.fromEntries(PROFILES.map(([k, n]) => [k, n]));
   const drawRuns = (runs) => {
@@ -464,7 +464,7 @@
   const esc = (t) => String(t ?? '').replace(/[<&"]/g, (c) => (c === '<' ? '&lt;' : c === '&' ? '&amp;' : '&quot;'));
   const splitIcon = (t) => { const m = String(t).match(/^([^\w\s(]{1,4})\s+([\s\S]*)$/u); return m ? [m[1], m[2]] : [null, String(t)]; };
   const evName = (t) => { const m = String(t || '').match(/(?:Bought|Deal:|Sold)\s+(.+?)\s*(?:\(\d+\))?\s*(?:·|for\b)/); return m ? m[1] : null; };
-  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); const img = e.img || (e.e === 'deal' && evName(e.text) ? cardImg(evName(e.text)) : null); return `<div class="ev ${e.e || ''}">${img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;ico&quot;>${ic || '•'}</div>'">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`}<div class="body"><div class="t">${esc((img ? ic + ' ' : '') + tx)}</div><time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
+  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); const img = e.img || (e.e === 'deal' && evName(e.text) ? cardImg(evName(e.text)) : null); return `<div class="ev ${e.e || ''}">${img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`}<div class="body"><div class="t">${esc((img ? ic + ' ' : '') + tx)}</div><time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
 
   function render() {
     const s = st || {};
@@ -484,7 +484,13 @@
     $('waCard').hidden = !showWa;
     if (showWa) { $('waTitle').textContent = s.noTab ? 'Web App is closed' : 'Logged out'; $('waTx').textContent = s.noTab ? 'Open it on the PC from here.' : 'Press the Web App Login button from here.'; $('waBtn').textContent = s.noTab ? '🌐 Open' : '🔐 Log in'; }
     $('hero').className = 'mp st hero ' + (s.running ? 'run' : kind);
-    $('pgBox').className = 'mp pg' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
+    { const live = !!(s.running || s.paused), pr = s.profile && s.profile.preset;
+      $('heroSub').textContent = live ? [pr, s.runMin != null ? s.runMin + ' min' : null, s.sph ? s.sph + '/h' : null].filter(Boolean).join(' · ') : '';
+      $('runStrip').hidden = !live; document.querySelector('.mh').classList.toggle('idle', !live);
+      // flash a tile green when its number goes up
+      const prev = render.prev || {}; const bump = (id, v) => { if (v != null && prev[id] != null && v > prev[id]) { const t = $(id).closest('.mp'); t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); } prev[id] = v; };
+      bump('profit', s.profit); bump('deals', s.deals); bump('daily', s.daily); bump('realP', s.sales && s.sales.net); render.prev = prev; }
+    $('pgBox').className = 'mp pg runonly' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
     const stale = s._t && Date.now() - s._t > 150000;
     $('seen').textContent = s._t ? (stale ? '⚠️ PC not answering since ' + new Date(s._t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' — Chrome closed or PC asleep. The watchdog restarts Chrome within ~2 min.' : ago(s._t)) : '';
     $('runMin').textContent = s.runMin != null ? s.runMin + ' min' : '—';
@@ -510,7 +516,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v34 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v35 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
