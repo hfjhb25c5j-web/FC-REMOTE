@@ -347,11 +347,11 @@
     const active = (p.items || []).filter((x) => x.ts === 'active'), sold = (p.items || []).filter((x) => x.ts === 'closed' && x.bid > 0), expired = (p.items || []).filter((x) => x.ts === 'expired');
     const left = (sec) => (sec > 0 ? (sec >= 3600 ? Math.floor(sec / 3600) + 'h ' : '') + Math.floor((sec % 3600) / 60) + 'm left' : 'ending');
     const row = (img, name, meta, val, cls) => `<div class="pitem">${img ? `<img src="${esc(img)}" referrerpolicy="no-referrer" alt="">` : ''}<div class="pi"><div class="pn">${esc(name)}</div><div class="pm">${meta}</div></div><div class="pv ${cls || ''}">${val}</div></div>`;
-    const totalNet = sl.reduce((a, x) => a + x.net, 0);
+    const okS = (x) => x.net != null && x.bought > 0; const totalNet = sl.filter(okS).reduce((a, x) => a + x.net, 0);
     $('pileBox').innerHTML = `<div class="dstats"><div><b>${active.length}</b><span>listed</span></div><div><b>${sl.length}</b><span>sold (all)</span></div><div><b class="${totalNet >= 0 ? 'pos' : 'neg'}">${totalNet >= 0 ? '+' : ''}${fmt(totalNet)}</b><span>real profit</span></div></div>`
       + (active.length ? `<div class="label grp" style="margin-top:12px">Listed now</div>` + active.map((x) => row(pimg(x), x.name + (x.rating ? ' (' + x.rating + ')' : ''), 'bought ' + fmt(x.bought) + ' · ' + left(x.exp) + ' · net if sold ' + ((Math.floor(x.bin * 0.95) - x.bought) >= 0 ? '+' : '') + fmt(Math.floor(x.bin * 0.95) - x.bought), fmt(x.bin))).join('') : '')
       + (expired.length ? `<div class="label grp" style="margin-top:12px">Expired (the bot relists)</div>` + expired.map((x) => row(pimg(x), x.name + (x.rating ? ' (' + x.rating + ')' : ''), 'bought ' + fmt(x.bought) + ' · not sold, waiting for relist', fmt(x.bin))).join('') : '')
-      + (sl.length ? `<div class="label grp" style="margin-top:12px">Sales</div>` + sl.slice(0, 60).map((x) => row(x.img || cardImg(x.name), x.name + (x.rating ? ' (' + x.rating + ')' : ''), 'bought ' + fmt(x.bought) + ' · sold ' + fmt(x.sold) + ' · ' + new Date(x.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), (x.net >= 0 ? '+' : '') + fmt(x.net), x.net >= 0 ? 'pos' : 'neg')).join('') : '<div class="empty">No sales recorded yet.</div>');
+      + (sl.length ? `<div class="label grp" style="margin-top:12px">Sales</div>` + sl.slice(0, 60).map((x) => row(x.img || cardImg(x.name), x.name + (x.rating ? ' (' + x.rating + ')' : ''), (x.bought > 0 ? 'bought ' + fmt(x.bought) : 'purchase price unknown') + ' · sold ' + fmt(x.sold) + ' · ' + new Date(x.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), okS(x) ? (x.net >= 0 ? '+' : '') + fmt(x.net) : '?', okS(x) ? (x.net >= 0 ? 'pos' : 'neg') : '')).join('') : '<div class="empty">No sales recorded yet.</div>');
   }
   let pileData = null;
   const _drawPile = drawPile;
@@ -464,11 +464,13 @@
     const recs = [];
     if (best.length) recs.push(`<div class="g">✅ <b>Best:</b> ${best.map((r) => `${esc(r.name)} (avg +${fmt(r.avg)}${r.holdMin != null ? ', sells in ~' + mins(r.holdMin) : ''})`).join(' · ')}</div>`);
     if (weak.length) recs.push(`<div class="b">⛔ <b>Not worth it:</b> ${weak.map((r) => `${esc(r.name)} (${r.n} sales, avg ${r.avg >= 0 ? '+' : ''}${fmt(r.avg)}${r.losses ? ', ' + r.losses + ' at a loss' : ''})`).join(' · ')} — consider adding to Exclude.</div>`);
-    if (stuck.length) recs.push(`<div class="y">⏳ <b>Bought, not sold for 6h+:</b> ${stuck.map((r) => esc(r.name) + (r.stuck > 1 ? ' ×' + r.stuck : '')).join(' · ')} — check the price on the transfer list.</div>`);
+    if (stuck.length) recs.push(`<div class="y">⏳ <b>Listing ended without a sale:</b> ${stuck.map((r) => esc(r.name) + (r.stuck > 1 ? ' ×' + r.stuck : '')).join(' · ')} — relist cheaper or keep an eye on these.</div>`);
+    if (R.unknown) recs.push(`<div class="y">❔ ${R.unknown} sale${R.unknown > 1 ? 's' : ''} left out: the purchase price is unknown (bought before the bot recorded deals), so the profit can't be worked out.</div>`);
+    if (stuck.length && false) {}
     if (n < 15) recs.push(`<div class="y">ℹ️ Only ${n} sales so far — treat this as a first look; it gets reliable after a few days.</div>`);
     $('repBox').innerHTML = `<div style="margin-bottom:8px">${n} sales · total <b class="${tot >= 0 ? 'pos' : 'neg'}">${tot >= 0 ? '+' : ''}${fmt(tot)}</b>${R.since ? ' · since ' + new Date(R.since).toLocaleDateString([], { day: 'numeric', month: 'short' }) : ''}</div><div class="recs">${recs.join('')}</div>
       <table class="rep"><tr><th></th><th>Player</th><th class="r">Sold</th><th class="r">Total</th><th class="r">Avg</th><th class="r">Sells in</th></tr>${rows.map((r) => `<tr><td>${r.img ? `<img src="${esc(r.img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</td><td class="nm">${esc(r.name)}${r.stuck ? ' ⏳' : ''}</td><td class="r">${r.n}${r.losses ? `<span class="neg"> (${r.losses}↓)</span>` : ''}</td><td class="r ${r.net >= 0 ? 'pos' : 'neg'}">${r.n ? (r.net >= 0 ? '+' : '') + fmt(r.net) : '—'}</td><td class="r">${r.n ? fmt(r.avg) + `<div class="small">${r.pct}%</div>` : '—'}</td><td class="r">${mins(r.holdMin)}</td></tr>`).join('')}</table>
-      <p class="small" style="margin-top:6px">Net = sale − 5% EA tax − what you paid. "Sells in" = median time from purchase to sale (when the purchase was recorded). ⏳ = bought but not seen sold yet.</p>`;
+      <p class="small" style="margin-top:6px">Net = sale − 5% EA tax − what you paid. "Sells in" = median time from purchase to sale (when the purchase was recorded). ⏳ = on the transfer list as expired (listing ended unsold).</p>`;
   }
   $('fchips').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; feedF = b.dataset.f; ls.set('mr.feedF', feedF); render(); });
   // Setup groups: remember which are open (Protection open the first time)
@@ -529,7 +531,7 @@
     $('coinsR').textContent = real ? fmt(s.coinsReal) : fmt(s.coins);
     $('coinsSub').textContent = real ? 'EA · ' + ago(s.coinsAt) + (s.coins != null && s.coins !== s.coinsReal ? ' · Web App ' + fmt(s.coins) : '') : 'Web App · tap to ask EA';
     document.querySelectorAll('[data-ce]').forEach((b) => b.classList.toggle('on', +b.dataset.ce === (s.coinEvery || 0)));
-    const sa = s.sales; $('realP').textContent = sa ? (sa.net >= 0 ? '+' : '') + fmt(sa.net) : '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : ''); $('realSub').textContent = sa ? sa.n + ' sold today' : '';
+    const sa = s.sales; $('realP').textContent = sa ? (sa.net >= 0 ? '+' : '') + fmt(sa.net) : '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : ''); $('realSub').textContent = sa ? sa.n + ' sold today' + (sa.unknown ? ' · ' + sa.unknown + ' not counted' : '') : '';
     $('listedN').textContent = s.listed != null ? s.listed : '—'; $('listedV').textContent = s.listedValue ? fmt(s.listedValue) + ' total' : '';
     drawWp();
     if (s.push) { $('pushOn').setAttribute('aria-checked', !!s.push.on); $('pushTopic').value = s.push.topic || ''; }
@@ -541,7 +543,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v37 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v38 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
