@@ -539,7 +539,7 @@
   // deal / sale lines become a card: bold title, details under it, and a coloured profit badge on the right
   const evParse = (tx) => {
     let m = tx.match(/^(Bought|Deal:)\s+(.+?)\s+·\s+([\d,]+)\s+·\s+([+-][\d,]+)\s+·\s+(.+)$/);
-    if (m) return { title: (m[1] === 'Deal:' ? '' : 'Bought ') + m[2], meta: m[3] + ' · ' + m[5], badge: m[4], st: m[5] };
+    if (m) return { title: (m[1] === 'Deal:' ? '' : 'Bought ') + m[2], meta: m[3], badge: m[4], st: m[5] };
     m = tx.match(/^Sold\s+(.+?)\s+for\s+([\d,]+)\s+·\s+(?:net\s+([+-][\d,]+)|purchase price unknown)(.*)$/);
     if (m) return { title: 'Sold ' + m[1], meta: 'for ' + m[2] + (m[4] ? ' ' + m[4].trim() : '') + (m[3] ? '' : ' · purchase price unknown'), badge: m[3] || null };
     return null;
@@ -549,7 +549,7 @@
   const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); const img = e.img || (e.e === 'deal' && evName(e.text) ? cardImg(evName(e.text)) : null); const P = evParse(tx); const when = new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     const lead = img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=ico>${ic || '•'}</div>'">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`;
     if (P) { const st = P.st ? String(P.st).toUpperCase() : ''; const sc = /WON/.test(st) ? 'won' : /LOST/.test(st) ? 'lost' : st ? 'other' : '';
-      return `<div class="ev ${e.e || ''} k-${evKind(e)} evc">${lead}<div class="body"><div class="t"><b>${esc(P.title)}</b></div><div class="m">${esc(P.meta.replace(/\s*·\s*(WON|LOST|EXCLUDED|DISCARDED)$/i, ''))}${sc ? ` <span class="sts ${sc}">${esc(st.length > 18 ? st.slice(0, 18) + '…' : st)}</span>` : ''}</div><time>${when}</time></div>${P.badge ? `<span class="pb ${/^-/.test(P.badge) ? 'neg' : 'pos'}">${esc(P.badge)}</span>` : ''}</div>`; }
+      return `<div class="ev ${e.e || ''} k-${evKind(e)} evc">${lead}<div class="body"><div class="t"><b>${esc(P.title)}</b></div><div class="m">${esc(P.meta)}${sc ? ` <span class="sts ${sc}">${esc(st.length > 22 ? st.slice(0, 22) + '…' : st)}</span>` : ''}</div><time>${when}</time></div>${P.badge ? `<span class="pb ${/^-/.test(P.badge) ? 'neg' : 'pos'}">${esc(P.badge)}</span>` : ''}</div>`; }
     return `<div class="ev ${e.e || ''} k-${evKind(e)}">${lead}<div class="body"><div class="t">${esc(tx)}</div><time>${when}</time></div></div>`; };
 
   function render() {
