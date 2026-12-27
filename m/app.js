@@ -37,7 +37,8 @@
       if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); }
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
     } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) { toast(m.d.text); if (/^🔑 PC got it|^⚠️|^🔐 Sent to EA/.test(m.d.text) && typeof siPending !== 'undefined') { siPending = 0; if ($('siTx')) $('siTx').textContent = m.d.text; } } if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) { drawDeals(m.d.deals); drawDov(); }
-        if (m.d.report) drawReport(m.d.report); if (m.d.more) onMore(m.d.more); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
+        if (m.d.report) drawReport(m.d.report);
+        if (m.d.ps5) drawP5(m.d.ps5); if (m.d.more) onMore(m.d.more); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
     else if (m.k === 'schema') { if (!schema || m.t >= schema.t) { schema = { t: m.t, fields: m.d.fields || [] }; ls.set('mr.schema', schema); drawSettings(); } }
     else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
   };
@@ -429,9 +430,28 @@
   // numbers glide to their new value instead of jumping
   const glide = (el, to, txt) => { if (!el) return; const from = +el.dataset.gv; el.dataset.gv = to; if (!isFinite(from) || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(to - from) < 2) { el.textContent = txt(to); return; }
     const t0 = performance.now(), D = 650; const step = (t) => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = txt(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
+  // ---- PS5 bot ----
+  const p5Ask = (shot) => send('ps5', { action: 'status', shot: !!shot }, true);
+  const p5Run = (o, label) => { if (st && (st.running || st.paused)) return toast('Stop Minty first — FC on the PS5 signs the Web App out'); if (!confirm(label + '\n\nThe PC must not be touched until it ends. Each match it leaves counts as a loss. Start?')) return; send('ps5', Object.assign({ action: 'run' }, o)); setTimeout(() => p5Ask(false), 6000); };
+  $('p5Run').onclick = () => p5Run({}, 'Run PS4 + PS5 on the PS5');
+  $('p5R4').onclick = () => p5Run({ rounds: 'PS4' }, 'Run the PS4 version only');
+  $('p5R5').onclick = () => p5Run({ rounds: 'PS5' }, 'Run the PS5 version only');
+  $('p5Test').onclick = () => { send('ps5', { action: 'run', test: true }); setTimeout(() => p5Ask(true), 25000); };
+  $('p5Stop').onclick = () => send('ps5', { action: 'stop' });
+  $('p5Ref').onclick = () => p5Ask(true);
+  function drawP5(r) {
+    if (!r) return;
+    if (r.error) { $('p5Log').textContent = '⚠️ ' + r.error + (/helper/i.test(r.error) ? '\nThe Windows helper (install-push-helper.bat) must be installed.' : ''); return; }
+    $('p5Pill').textContent = r.running ? 'RUNNING' : 'IDLE'; $('p5Pill').className = 'pill ' + (r.running ? 'on' : 'off');
+    const tail = (r.tail || '').trim(), last = tail.split('\n').pop() || '';
+    $('p5Last').innerHTML = r.log ? `${/STOPPED/.test(tail) ? '⚠️' : /all done/.test(tail) ? '✅' : r.running ? '⏳' : '•'} ${esc(last.replace(/^\s*[\d.]+s\s+/, ''))} <span class="small">· ${r.at ? new Date(r.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span>` : (r.installed ? 'No runs yet.' : '⚠️ fc27-ps5-bot not found on the PC.');
+    $('p5Log').textContent = tail || r.out || '—';
+    if (r.img) $('p5Shot').innerHTML = `<img src="data:image/jpeg;base64,${r.img}" alt="PS5 screen at the last stop">`;
+    if (r.running && tab === 'bot' && botSub === 'p') { clearTimeout(drawP5.t); drawP5.t = setTimeout(() => p5Ask(false), 8000); }
+  }
   let botSub = 'f';
   const showBotSub = () => { document.querySelectorAll('[data-bs]').forEach((b) => b.classList.toggle('on', b.dataset.bs === botSub)); document.querySelectorAll('[data-bsec]').forEach((x) => (x.hidden = x.dataset.bsec !== botSub)); $('bsBar').hidden = botSub !== 's' || !Object.keys(edits).length; };
-  $('botSub').addEventListener('click', (e) => { const b = e.target.closest('[data-bs]'); if (b) { botSub = b.dataset.bs; showBotSub(); } });
+  $('botSub').addEventListener('click', (e) => { const b = e.target.closest('[data-bs]'); if (b) { botSub = b.dataset.bs; showBotSub(); if (botSub === 'p') p5Ask(true); } });
   $('bsFind').addEventListener('input', () => drawSettings());
   // ---- deal detail sheet ----
   $('dealsList').addEventListener('click', (e) => {
@@ -518,6 +538,7 @@
     const age = s._t ? Date.now() - s._t : Infinity;
     const pill = $('pill'), kind = s.login || s.noTab ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
     if (s._t) document.body.classList.remove('loading');
+    if (s.ps5) { $('p5Pill').textContent = s.ps5.running ? 'RUNNING' : 'IDLE'; $('p5Pill').className = 'pill ' + (s.ps5.running ? 'on' : 'off'); }
     { const full = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.statusText || s.status || '—', m = String(full).match(/^([^(]+?)\s*(\(.*)$/);
       // big word on top ("RUNNING"), Minty's counters "(3/19) (7s)" small next to it
       $('pillTx').innerHTML = m ? esc(m[1]) + ` <small class="pt2">${esc(m[2])}</small>` : esc(full); }
@@ -571,7 +592,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v40 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v41 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
