@@ -452,6 +452,16 @@
 
   $('coinBox').onclick = () => { $('coinsSub').textContent = 'asking EA…'; send('coins', { now: true }, true); };
   $('coinEv').addEventListener('click', (e) => { const b = e.target.closest('[data-ce]'); if (b) send('coins', { every: +b.dataset.ce }); });
+  // today's real profit as a small area chart (cumulative, from midnight to now)
+  function drawSpark(pts) {
+    const el = $('spark'); const d0 = new Date(); d0.setHours(0, 0, 0, 0); const t0 = d0.getTime(), now = Date.now();
+    const P = [[t0, 0]].concat(pts.map((p) => [p[0], p[1]])).concat(pts.length ? [[now, pts[pts.length - 1][1]]] : [[now, 0]]);
+    const ys = P.map((p) => p[1]), lo = Math.min(0, ...ys), hi = Math.max(1, ...ys), W = 300, H = 56, pad = 4;
+    const X = (t) => ((t - t0) / Math.max(1, now - t0)) * W, Y = (v) => H - pad - ((v - lo) / (hi - lo || 1)) * (H - pad * 2);
+    let dPath = ''; P.forEach((p, i) => { const x = X(p[0]).toFixed(1), y = Y(p[1]).toFixed(1); if (i === 0) dPath = `M${x},${y}`; else { dPath += `H${x}V${y}`; } });
+    const area = dPath + `V${H}H0Z`;
+    el.innerHTML = `<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ee07f" stop-opacity=".38"/><stop offset="1" stop-color="#3ee07f" stop-opacity="0"/></linearGradient></defs>` + (lo < 0 ? `<line class="zl" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/>` : '') + `<path class="ar" d="${area}"/><path class="ln" d="${dPath}"/>` + (pts.length ? '' : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">no sales yet today</text>`);
+  }
   // ---- profit by player ----
   $('repBtn').onclick = () => { $('repBox').textContent = 'Reading the sales history…'; send('report', {}, true); };
   const mins = (m) => (m == null ? '—' : m < 90 ? m + 'm' : (m / 60).toFixed(m < 600 ? 1 : 0) + 'h');
@@ -497,7 +507,9 @@
     const s = st || {};
     const age = s._t ? Date.now() - s._t : Infinity;
     const pill = $('pill'), kind = s.login || s.noTab ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
-    $('pillTx').textContent = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.statusText || s.status || '—';
+    { const full = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.statusText || s.status || '—', m = String(full).match(/^([^(]+?)\s*(\(.*)$/);
+      // big word on top ("RUNNING"), Minty's counters "(3/19) (7s)" small next to it
+      $('pillTx').innerHTML = m ? esc(m[1]) + ` <small class="pt2">${esc(m[2])}</small>` : esc(full); }
     const si = s.signin || (s.login && !s.noTab && s._t ? { step: 'email', webapp: true } : null);
     $('siCard').hidden = !si;
     if (si) {
@@ -515,7 +527,12 @@
       $('heroSub').textContent = live ? [pr, s.runMin != null ? s.runMin + ' min' : null, s.sph ? s.sph + '/h' : null].filter(Boolean).join(' · ') : '';
       $('runStrip').hidden = !live; document.querySelector('.mh').classList.toggle('idle', !live);
       // flash a tile green when its number goes up
-      const prev = render.prev || {}; const bump = (id, v) => { if (v != null && prev[id] != null && v > prev[id]) { const t = $(id).closest('.mp'); t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); } prev[id] = v; };
+      const prev = render.prev || {}; const bump = (id, v) => { if (v != null && prev[id] != null && v > prev[id]) { const t = $(id).closest('.mp, section'); if (!t) return; t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); } prev[id] = v; };
+      // run-progress ring: elapsed vs (elapsed + time left on the bot's Duration)
+      { const ring = $('ring'); ring.hidden = !live; if (live) { const m = s.runMin || 0, cd = String(s.countdown || '').match(/(\d+):(\d+):(\d+)/), left = cd ? (+cd[1]) * 60 + (+cd[2]) : null; const f = left != null && m + left > 0 ? m / (m + left) : Math.min(1, m / 60); $('ringV').style.strokeDashoffset = String(213.6 * (1 - Math.max(0.02, Math.min(1, f)))); $('ringT').textContent = m; $('ringS').textContent = left != null ? '/ ' + (m + left) + 'm' : 'min'; } }
+      // total worth = coins + what's on the transfer list
+      { const c = s.coinsReal || s.coins; $('worth').textContent = c != null ? fmt(c + (s.listedValue || 0)) : '—'; }
+      drawSpark(s.spark || []);
       bump('profit', s.profit); bump('deals', s.deals); bump('daily', s.daily); bump('realP', s.sales && s.sales.net); render.prev = prev; }
     $('pgBox').className = 'mp pg runonly' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
     const stale = s._t && Date.now() - s._t > 150000;
@@ -543,7 +560,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v38 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v39 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
