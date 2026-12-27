@@ -35,6 +35,7 @@
     if (m.k === 'status') { if (!st || m.t >= (st._t || 0)) { st = { ...m.d, _t: m.t }; ls.set('mr.status', st); } }
     else if (m.k === 'event') {
       if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); }
+      if (!events.some((e) => e.t === m.t) && Date.now() - m.t < 90000 && m.d.e === 'deal' && /^.?\S*\s*(Bought|Sold)/u.test(m.d.text || '') && typeof dealBanner === 'function') dealBanner({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null });
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
     } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) { toast(m.d.text); if (/^🔑 PC got it|^⚠️|^🔐 Sent to EA/.test(m.d.text) && typeof siPending !== 'undefined') { siPending = 0; if ($('siTx')) $('siTx').textContent = m.d.text; } } if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) { drawDeals(m.d.deals); drawDov(); }
         if (m.d.report) drawReport(m.d.report);
@@ -535,7 +536,21 @@
   const evKind = (e) => (/^💰/.test(e.text) ? 'sale' : e.e === 'deal' ? 'deal' : e.e === 'warn' || e.e === 'err' ? 'warn' : 'bot');
   let feedF = ls.get('mr.feedF', 'all');
   const dayLabel = (t) => { const d = new Date(t), n = new Date(); const k = (x) => x.toDateString(); if (k(d) === k(n)) return 'Today'; n.setDate(n.getDate() - 1); if (k(d) === k(n)) return 'Yesterday'; return d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' }); };
-  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); const img = e.img || (e.e === 'deal' && evName(e.text) ? cardImg(evName(e.text)) : null); return `<div class="ev ${e.e || ''} k-${evKind(e)}">${img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`}<div class="body"><div class="t">${esc((img ? ic + ' ' : '') + tx)}</div><time>${new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time></div></div>`; };
+  // deal / sale lines become a card: bold title, details under it, and a coloured profit badge on the right
+  const evParse = (tx) => {
+    let m = tx.match(/^(Bought|Deal:)\s+(.+?)\s+·\s+([\d,]+)\s+·\s+([+-][\d,]+)\s+·\s+(.+)$/);
+    if (m) return { title: (m[1] === 'Deal:' ? '' : 'Bought ') + m[2], meta: m[3] + ' · ' + m[5], badge: m[4], st: m[5] };
+    m = tx.match(/^Sold\s+(.+?)\s+for\s+([\d,]+)\s+·\s+(?:net\s+([+-][\d,]+)|purchase price unknown)(.*)$/);
+    if (m) return { title: 'Sold ' + m[1], meta: 'for ' + m[2] + (m[4] ? ' ' + m[4].trim() : '') + (m[3] ? '' : ' · purchase price unknown'), badge: m[3] || null };
+    return null;
+  };
+  // a fresh purchase or sale slides in at the top for a few seconds
+  function dealBanner(e) { const b = $('dban'); if (!b || document.hidden) return; b.innerHTML = evHtml(e); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); clearTimeout(dealBanner.t); dealBanner.t = setTimeout(() => b.classList.remove('show'), 4500); b.onclick = () => { b.classList.remove('show'); showTab('feed'); }; }
+  const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); const img = e.img || (e.e === 'deal' && evName(e.text) ? cardImg(evName(e.text)) : null); const P = evParse(tx); const when = new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const lead = img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=ico>${ic || '•'}</div>'">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`;
+    if (P) { const st = P.st ? String(P.st).toUpperCase() : ''; const sc = /WON/.test(st) ? 'won' : /LOST/.test(st) ? 'lost' : st ? 'other' : '';
+      return `<div class="ev ${e.e || ''} k-${evKind(e)} evc">${lead}<div class="body"><div class="t"><b>${esc(P.title)}</b></div><div class="m">${esc(P.meta.replace(/\s*·\s*(WON|LOST|EXCLUDED|DISCARDED)$/i, ''))}${sc ? ` <span class="sts ${sc}">${esc(st.length > 18 ? st.slice(0, 18) + '…' : st)}</span>` : ''}</div><time>${when}</time></div>${P.badge ? `<span class="pb ${/^-/.test(P.badge) ? 'neg' : 'pos'}">${esc(P.badge)}</span>` : ''}</div>`; }
+    return `<div class="ev ${e.e || ''} k-${evKind(e)}">${lead}<div class="body"><div class="t">${esc(tx)}</div><time>${when}</time></div></div>`; };
 
   function render() {
     const s = st || {};
@@ -596,7 +611,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v42 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v43 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
