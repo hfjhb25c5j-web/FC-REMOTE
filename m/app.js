@@ -443,7 +443,7 @@
     if (!r) return;
     if (r.error) { $('p5Log').textContent = '⚠️ ' + r.error + (/helper/i.test(r.error) ? '\nThe Windows helper (install-push-helper.bat) must be installed.' : ''); return; }
     $('p5Pill').textContent = r.running ? 'RUNNING' : 'IDLE'; $('p5Pill').className = 'pill ' + (r.running ? 'on' : 'off');
-    const tail = (r.tail || '').trim(), last = tail.split('\n').pop() || '';
+    const tail = (r.tail || '').trim(), lines = tail.split('\n').filter((x) => !/screen saved to/.test(x)), last = lines.reverse().find((x) => /STOPPED|all done|done in/.test(x)) || lines[0] || '';
     $('p5Last').innerHTML = r.log ? `${/STOPPED/.test(tail) ? '⚠️' : /all done/.test(tail) ? '✅' : r.running ? '⏳' : '•'} ${esc(last.replace(/^\s*[\d.]+s\s+/, ''))} <span class="small">· ${r.at ? new Date(r.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span>` : (r.installed ? 'No runs yet.' : '⚠️ fc27-ps5-bot not found on the PC.');
     $('p5Log').textContent = tail || r.out || '—';
     if (r.img) $('p5Shot').innerHTML = `<img src="data:image/jpeg;base64,${r.img}" alt="PS5 screen at the last stop">`;
