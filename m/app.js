@@ -120,6 +120,10 @@
   $('lrSet').onclick = () => { const a = num($('lrMin').value), b = num($('lrMax').value); if (!(a >= 0 && b > a)) return toast('Max must be bigger than min'); if (st && st.coinsReal && b > st.coinsReal) toast('Note: max is above your balance (' + fmt(st.coinsReal) + ')'); send('range', { min: a, max: b }); $('rangeEd').hidden = true; };
   $('rStd').onclick = () => { $('rMin').value = '850,000'; if (st && st.coins) $('rMax').value = fmt(st.coins); };
   $('rSet').onclick = () => { const a = num($('rMin').value), b = num($('rMax').value); if (!(a >= 0 && b > a)) return toast('Enter min and max (e.g. 850K and 10.3M)'); send('range', { min: a, max: b }); };
+  const chSend = (on, extra) => { const a = num($('chMin').value), b = num($('chMax').value), c = num($('chDay').value || '3'); if (!(b > a)) return toast('Max must be bigger than min'); send('chain', Object.assign({ on, min: a, max: b, perDay: c }, extra || {})); };
+  $('chOn').onclick = () => { const on = $('chOn').getAttribute('aria-checked') !== 'true'; $('chOn').setAttribute('aria-checked', on); chSend(on); };
+  $('chSave').onclick = () => chSend($('chOn').getAttribute('aria-checked') === 'true');
+  $('chCancel').onclick = () => chSend($('chOn').getAttribute('aria-checked') === 'true', { cancel: true });
   $('rcOn').onclick = () => { const on = $('rcOn').getAttribute('aria-checked') !== 'true'; $('rcOn').setAttribute('aria-checked', on); send('resumeCoins', { on }); };
   const limSend = (on) => { const v = num($('limSph').value || '300'); if (!(v >= 60)) return toast('At least 60 searches/hour'); send('limit', { on, sph: v }); };
   $('limOn').onclick = () => { const on = $('limOn').getAttribute('aria-checked') !== 'true'; $('limOn').setAttribute('aria-checked', on); limSend(on); };
@@ -592,7 +596,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v41 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v42 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
@@ -609,6 +613,8 @@
       if ($('presets').dataset.h !== html) { $('presets').innerHTML = html; $('presets').dataset.h = html; }
     }
     $('profNote').innerHTML = s.profile && s.profile.wait ? '<span class="n" style="color:var(--tx)">In the bot now (Settings → Auto Buyer)' + (s.profile.readAt ? ' · read ' + new Date(s.profile.readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') + '</span>' + mLines([s.profile.wait, s.profile.cycle, s.profile.pause]) : 'Not read yet — the values are read from the bot\'s Settings the next time the Web App loads while the bot is stopped.';
+    if (s.chain) { $('chOn').setAttribute('aria-checked', !!s.chain.on); for (const [id, k] of [['chMin', 'min'], ['chMax', 'max'], ['chDay', 'perDay']]) if (document.activeElement !== $(id)) $(id).value = k === 'perDay' ? s.chain[k] : fmt(s.chain[k]); }
+    { const c = s.chainSt || {}; $('chCancel').hidden = !c.stage; $('chTx').textContent = c.stage === 'ps5' ? '🎮 Running the PS5 routine since ' + new Date(c.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '…' : c.stage === 'web' ? '🌐 Bringing the Web App back…' : c.n ? 'Ran ' + c.n + '× today.' : ''; }
     $('rcOn').setAttribute('aria-checked', !!s.resumeCoins); $('rcTx').textContent = s.coinWait ? '⏳ Waiting for the balance to reach ' + fmt(Math.round((s.stopBelow || 0) * 1.1)) + '…' : '';
     $('riskTx').textContent = s.risk ? (s.risk.n ? `Learned from your runs: ${s.risk.n} soft ban${s.risk.n > 1 ? 's' : ''}, the earliest at ${Math.round(s.risk.sph / 0.9)}/h. Set the limit below that.` : 'Your runs so far: no soft bans recorded, so no limit is needed yet. Turn it on if you want a safety cap.') : '';
     if (s.limit) { $('limOn').setAttribute('aria-checked', !!s.limit.on); if (document.activeElement !== $('limSph')) $('limSph').value = s.limit.sph; }
