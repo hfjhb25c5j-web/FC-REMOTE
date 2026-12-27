@@ -420,6 +420,15 @@
   $('pushTest').onclick = () => send('push', { on: true, test: true });
   $('pushCopy').onclick = () => { if ($('pushTopic').value) { navigator.clipboard.writeText($('pushTopic').value).then(() => toast('Topic copied — paste it in the ntfy app')); } };
   // ---- Bot sub-tabs + search ----
+  // Feed sub-tabs: one topic at a time; the first time a topic opens, load it by itself
+  let feedSub = ls.get('mr.feedSub', 'ev'); const fsLoaded = {};
+  const FS_LOAD = { pr: 'repBtn', tl: 'pileBtn', dl: 'dealsBtn', rn: 'runsBtn', lg: 'tailBtn' };
+  const showFeedSub = () => { document.querySelectorAll('[data-fs]').forEach((b) => b.classList.toggle('on', b.dataset.fs === feedSub)); document.querySelectorAll('[data-fsec]').forEach((x) => (x.hidden = x.dataset.fsec !== feedSub));
+    if (tab === 'feed' && FS_LOAD[feedSub] && !fsLoaded[feedSub] && st && st._t) { fsLoaded[feedSub] = true; const b = $(FS_LOAD[feedSub]); if (b) b.click(); } };
+  $('feedSub').addEventListener('click', (e) => { const b = e.target.closest('[data-fs]'); if (!b) return; feedSub = b.dataset.fs; ls.set('mr.feedSub', feedSub); showFeedSub(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  // numbers glide to their new value instead of jumping
+  const glide = (el, to, txt) => { if (!el) return; const from = +el.dataset.gv; el.dataset.gv = to; if (!isFinite(from) || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(to - from) < 2) { el.textContent = txt(to); return; }
+    const t0 = performance.now(), D = 650; const step = (t) => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = txt(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
   let botSub = 'f';
   const showBotSub = () => { document.querySelectorAll('[data-bs]').forEach((b) => b.classList.toggle('on', b.dataset.bs === botSub)); document.querySelectorAll('[data-bsec]').forEach((x) => (x.hidden = x.dataset.bsec !== botSub)); $('bsBar').hidden = botSub !== 's' || !Object.keys(edits).length; };
   $('botSub').addEventListener('click', (e) => { const b = e.target.closest('[data-bs]'); if (b) { botSub = b.dataset.bs; showBotSub(); } });
@@ -493,7 +502,8 @@
   const mLines = (vals) => vals.map((v, i) => `<span class="ml"><span>${MLAB[i]}</span><b>${v}</b></span>`).join('');
   $('profiles').innerHTML = PROFILES.map(([k, n, v]) => `<button class="chip" data-prof="${k}"><span style="flex:1;min-width:0"><span class="n">${n}</span>${mLines(v.split(' · '))}</span><span class="ck"></span></button>`).join('');
   let tab = 'live', seenCount = ls.get('mr.seenT', 0);
-  const showTab = (t) => { tab = t; document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t)); document.querySelectorAll('[data-v]').forEach((v) => (v.hidden = v.dataset.v !== t)); if (t === 'feed') { seenCount = events[0] ? events[0].t : 0; ls.set('mr.seenT', seenCount); } window.scrollTo(0, 0); render(); };
+  const showTab = (t) => { tab = t; document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t)); document.querySelectorAll('[data-v]').forEach((v) => (v.hidden = v.dataset.v !== t)); if (t === 'feed') { seenCount = events[0] ? events[0].t : 0; ls.set('mr.seenT', seenCount); } window.scrollTo(0, 0); render(); if (t === 'feed') showFeedSub(); };
+  showFeedSub();
   const ICON = { warn: '⚠️', deal: '🎯', info: '•' };
   const esc = (t) => String(t ?? '').replace(/[<&"]/g, (c) => (c === '<' ? '&lt;' : c === '&' ? '&amp;' : '&quot;'));
   const splitIcon = (t) => { const m = String(t).match(/^([^\w\s(]{1,4})\s+([\s\S]*)$/u); return m ? [m[1], m[2]] : [null, String(t)]; };
@@ -507,6 +517,7 @@
     const s = st || {};
     const age = s._t ? Date.now() - s._t : Infinity;
     const pill = $('pill'), kind = s.login || s.noTab ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
+    if (s._t) document.body.classList.remove('loading');
     { const full = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.statusText || s.status || '—', m = String(full).match(/^([^(]+?)\s*(\(.*)$/);
       // big word on top ("RUNNING"), Minty's counters "(3/19) (7s)" small next to it
       $('pillTx').innerHTML = m ? esc(m[1]) + ` <small class="pt2">${esc(m[2])}</small>` : esc(full); }
@@ -531,7 +542,7 @@
       // run-progress ring: elapsed vs (elapsed + time left on the bot's Duration)
       { const ring = $('ring'); ring.hidden = !live; if (live) { const m = s.runMin || 0, cd = String(s.countdown || '').match(/(\d+):(\d+):(\d+)/), left = cd ? (+cd[1]) * 60 + (+cd[2]) : null; const f = left != null && m + left > 0 ? m / (m + left) : Math.min(1, m / 60); $('ringV').style.strokeDashoffset = String(213.6 * (1 - Math.max(0.02, Math.min(1, f)))); $('ringT').textContent = m; $('ringS').textContent = left != null ? '/ ' + (m + left) + 'm' : 'min'; } }
       // total worth = coins + what's on the transfer list
-      { const c = s.coinsReal || s.coins; $('worth').textContent = c != null ? fmt(c + (s.listedValue || 0)) : '—'; }
+      { const c = s.coinsReal || s.coins; if (c != null) glide($('worth'), c + (s.listedValue || 0), fmt); else $('worth').textContent = '—'; }
       drawSpark(s.spark || []);
       bump('profit', s.profit); bump('deals', s.deals); bump('daily', s.daily); bump('realP', s.sales && s.sales.net); render.prev = prev; }
     $('pgBox').className = 'mp pg runonly' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
@@ -548,7 +559,7 @@
     $('coinsR').textContent = real ? fmt(s.coinsReal) : fmt(s.coins);
     $('coinsSub').textContent = real ? 'EA · ' + ago(s.coinsAt) + (s.coins != null && s.coins !== s.coinsReal ? ' · Web App ' + fmt(s.coins) : '') : 'Web App · tap to ask EA';
     document.querySelectorAll('[data-ce]').forEach((b) => b.classList.toggle('on', +b.dataset.ce === (s.coinEvery || 0)));
-    const sa = s.sales; $('realP').textContent = sa ? (sa.net >= 0 ? '+' : '') + fmt(sa.net) : '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : ''); $('realSub').textContent = sa ? sa.n + ' sold today' + (sa.unknown ? ' · ' + sa.unknown + ' not counted' : '') : '';
+    const sa = s.sales; if (sa) glide($('realP'), sa.net, (v) => (v >= 0 ? '+' : '') + fmt(v)); else $('realP').textContent = '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : ''); $('realSub').textContent = sa ? sa.n + ' sold today' + (sa.unknown ? ' · ' + sa.unknown + ' not counted' : '') : '';
     $('listedN').textContent = s.listed != null ? s.listed : '—'; $('listedV').textContent = s.listedValue ? fmt(s.listedValue) + ' total' : '';
     drawWp();
     if (s.push) { $('pushOn').setAttribute('aria-checked', !!s.push.on); $('pushTopic').value = s.push.topic || ''; }
@@ -560,7 +571,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v39 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v40 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
