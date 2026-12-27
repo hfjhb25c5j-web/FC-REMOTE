@@ -4,7 +4,7 @@
 <meta name="apple-mobile-web-app-title" content="MR Remote"><meta name="theme-color" content="#0b0f10"><meta name="color-scheme" content="dark">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>MR Remote</title>
-<script>(function(){var V=36;var q=location.search.match(/[?&]v=(\d+)/);
+<script>(function(){var V=37;var q=location.search.match(/[?&]v=(\d+)/);
 fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var n=parseInt(t,10);if(n>V&&!(q&&+q[1]>=n))location.replace(location.pathname+'?v='+n+location.hash)}).catch(function(){})})();</script>
 <style>
 :root{--bg:#15191d;--s1:rgba(33,36,38,.96);--s2:#2d3849;--line:rgba(0,173,181,.28);--tx:#fcfcfc;--mu:#9aa8b8;--ac:#00adb5;--ac2:#008a91;--warn:#f5c84c;--bad:#ef5350;--ok:#05c253;--pill:linear-gradient(135deg,#3d4a5c 0%,#2d3849 100%);--r:12px;--ease:cubic-bezier(.23,1,.32,1);--cond:'Barlow Condensed','Arial Narrow',sans-serif}
@@ -177,11 +177,14 @@ details.grp[open]>summary i{transform:rotate(90deg)}details.grp>.card{margin:0 8
 .dayh{font-family:var(--cond);font-size:13px;letter-spacing:.6px;text-transform:uppercase;color:var(--mu);padding:12px 0 2px}
 .ev{position:relative;padding-left:10px}.ev::before{content:'';position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:2px;background:var(--s2)}
 .ev.k-deal::before{background:#f5c84c}.ev.k-sale::before{background:#05c253}.ev.k-warn::before{background:#e5534b}.ev.k-bot::before{background:#00adb5}
+.rep{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.rep td{padding:6px 2px;border-top:1px solid var(--line);vertical-align:middle}.rep th{font-size:10.5px;color:var(--mu);text-transform:uppercase;text-align:left;padding:4px 3px}
+.rep img{width:30px;height:40px;object-fit:contain}.rep .nm{font-weight:600;max-width:120px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rep .r{text-align:right}
+.recs{display:grid;gap:6px;margin:4px 0 10px}.recs div{border-radius:10px;padding:8px 10px;font-size:13.5px}.recs .g{background:rgba(5,194,83,.13)}.recs .b{background:rgba(229,83,75,.14)}.recs .y{background:rgba(245,200,76,.14)}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:9;background:#22302f;border:1px solid var(--line);border-radius:14px;padding:13px 15px;font-size:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .25s var(--ease)}
 #toast.show{opacity:1;transform:none}
 @media (hover:hover) and (pointer:fine){.btn:hover,.chip:hover,.icon-btn:hover{filter:brightness(1.08)}}
 </style></head><body>
-<header><h1>MR Remote <span id="appV" style="font-size:11px;color:var(--mu);font-weight:600">v36</span></h1><div class="conn"><span id="dot" class="dot"></span><span id="conn">…</span></div>
+<header><h1>MR Remote <span id="appV" style="font-size:11px;color:var(--mu);font-weight:600">v37</span></h1><div class="conn"><span id="dot" class="dot"></span><span id="conn">…</span></div>
 <button id="refresh" class="icon-btn" aria-label="Refresh"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></header>
 
 <section id="pair" hidden><div class="card"><div class="label">Pair this phone</div><p class="small" style="margin:8px 0 12px">On the PC, click the MR Remote extension icon in Chrome and scan its QR code with the iPhone camera.</p>
@@ -231,6 +234,8 @@ details.grp[open]>summary i{transform:rotate(90deg)}details.grp>.card{margin:0 8
 
 <div class="view" data-v="feed" hidden>
  <section class="card"><div class="label">Feed</div><div class="fchips" id="fchips" style="margin-top:8px"><button data-f="all" class="on">All</button><button data-f="deal">🎯 Deals</button><button data-f="sale">💰 Sales</button><button data-f="warn">⚠️ Warnings</button><button data-f="bot">🤖 Bot</button></div><div id="feed"></div></section>
+ <section class="card"><div class="row" style="justify-content:space-between"><div class="label">📈 Profit by player</div><button class="sbtn ghost" id="repBtn" style="height:36px;padding:0 14px">↻ Load</button></div>
+  <div id="repBox" class="small" style="margin-top:8px">Every sale the bot recorded, per player: how much it made, how fast it sold, and which players aren't worth it.</div></section>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Transfer list & sales</div><div class="row"><button id="pileExport" class="sbtn ghost" style="height:36px;padding:0 12px">⤓ Export</button><button id="pileBtn" class="sbtn ghost" style="height:36px;padding:0 14px">↻ Load</button></div></div><div id="pileBox" style="margin-top:8px"><div class="empty">Sold cards with real profit (sale − 5% EA tax − purchase), and what is listed now. Read from the Web App, no extra requests to EA.</div></div></section>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">All deals</div><button id="dealsBtn" class="sbtn ghost" style="height:36px;padding:0 14px">↻ Load</button></div><div id="dealsList" style="margin-top:8px"><div class="empty">Every deal the bot finds is kept here with its card. Tap Load.</div></div></section>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">Price Freshness</div><button id="freshBtn" class="sbtn ghost" style="height:36px;padding:0 14px">Load</button></div><pre id="fresh" style="display:none"></pre></section>
@@ -264,7 +269,7 @@ details.grp[open]>summary i{transform:rotate(90deg)}details.grp>.card{margin:0 8
  
  <details class="grp" data-g="prot"><summary><span><b>🛡️ Protection</b><span class="small">Speed limit, auto-stop, real balance</span></span><i>›</i></summary>
  <section class="card"><div class="row" style="justify-content:space-between"><div class="label">🚦 Speed limiter</div><button id="limOn" class="switch" role="switch" aria-checked="false"><i></i></button></div>
-  <p class="small" style="margin-top:8px">If the last 10–15 min ran faster than this, the bot pauses just long enough to get back under it, then resumes by itself. Soft bans start around 300/h.</p>
+  <p class="small" style="margin-top:8px">If the last 10–15 min ran faster than this, the bot pauses just long enough to get back under it, then resumes by itself. <span id="riskTx"></span></p>
   <div class="row" style="margin-top:10px"><label class="fld"><span>Max searches / hour</span><input id="limSph" inputmode="numeric" value="300"></label><button class="sbtn ghost" id="limSave">Save</button></div><p class="small" id="limTx" style="margin-top:6px"></p></section>
  <section class="card"><div class="label">Auto-stop when balance under</div>
   <div class="row" style="margin-top:12px"><input id="sb" inputmode="numeric"><button id="sbSet" class="sbtn ghost">Save</button></div><p class="small" style="margin-top:8px">0 turns it off. Tip: set it to the cheapest card you buy (your Buy Now minimum) — under that the bot can't buy, it only searches.</p>
@@ -335,4 +340,4 @@ details.grp[open]>summary i{transform:rotate(90deg)}details.grp>.card{margin:0 8
 <div id="toast"></div><div id="sheet" hidden><div class="sheet-in"><div class="grab"></div><div id="sheetBody"></div><button class="sbtn ghost" id="sheetClose" style="width:100%;margin-top:12px">Close</button></div></div>
 <div id="ptr">↓ Pull to refresh</div>
 <div id="viewer" hidden><img id="viewImg" alt=""></div>
-<script src="crypto.js?v=36"></script><script src="app.js?v=36"></script></body></html>
+<script src="crypto.js?v=37"></script><script src="app.js?v=37"></script></body></html>

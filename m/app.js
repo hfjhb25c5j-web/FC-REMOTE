@@ -36,7 +36,8 @@
     else if (m.k === 'event') {
       if (m.d.s && (!st || m.t >= (st._t || 0))) { st = { ...m.d.s, _t: m.t }; ls.set('mr.status', st); }
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
-    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) { toast(m.d.text); if (/^🔑 PC got it|^⚠️|^🔐 Sent to EA/.test(m.d.text) && typeof siPending !== 'undefined') { siPending = 0; if ($('siTx')) $('siTx').textContent = m.d.text; } } if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) { drawDeals(m.d.deals); drawDov(); } if (m.d.more) onMore(m.d.more); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
+    } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) { toast(m.d.text); if (/^🔑 PC got it|^⚠️|^🔐 Sent to EA/.test(m.d.text) && typeof siPending !== 'undefined') { siPending = 0; if ($('siTx')) $('siTx').textContent = m.d.text; } } if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) { drawDeals(m.d.deals); drawDov(); }
+        if (m.d.report) drawReport(m.d.report); if (m.d.more) onMore(m.d.more); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
     else if (m.k === 'schema') { if (!schema || m.t >= schema.t) { schema = { t: m.t, fields: m.d.fields || [] }; ls.set('mr.schema', schema); drawSettings(); } }
     else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
   };
@@ -451,6 +452,24 @@
 
   $('coinBox').onclick = () => { $('coinsSub').textContent = 'asking EA…'; send('coins', { now: true }, true); };
   $('coinEv').addEventListener('click', (e) => { const b = e.target.closest('[data-ce]'); if (b) send('coins', { every: +b.dataset.ce }); });
+  // ---- profit by player ----
+  $('repBtn').onclick = () => { $('repBox').textContent = 'Reading the sales history…'; send('report', {}, true); };
+  const mins = (m) => (m == null ? '—' : m < 90 ? m + 'm' : (m / 60).toFixed(m < 600 ? 1 : 0) + 'h');
+  function drawReport(R) {
+    const rows = R.rows || []; if (!rows.length) { $('repBox').textContent = 'No sales recorded yet.'; return; }
+    const sold = rows.filter((r) => r.n), tot = sold.reduce((t, r) => t + r.net, 0), n = sold.reduce((t, r) => t + r.n, 0);
+    const best = sold.filter((r) => r.n >= 2 && r.avg > 0).sort((a, b) => b.avg - a.avg).slice(0, 3);
+    const weak = sold.filter((r) => r.n >= 3 && (r.avg < 3000 || r.losses / r.n >= 0.34));
+    const stuck = rows.filter((r) => r.stuck);
+    const recs = [];
+    if (best.length) recs.push(`<div class="g">✅ <b>Best:</b> ${best.map((r) => `${esc(r.name)} (avg +${fmt(r.avg)}${r.holdMin != null ? ', sells in ~' + mins(r.holdMin) : ''})`).join(' · ')}</div>`);
+    if (weak.length) recs.push(`<div class="b">⛔ <b>Not worth it:</b> ${weak.map((r) => `${esc(r.name)} (${r.n} sales, avg ${r.avg >= 0 ? '+' : ''}${fmt(r.avg)}${r.losses ? ', ' + r.losses + ' at a loss' : ''})`).join(' · ')} — consider adding to Exclude.</div>`);
+    if (stuck.length) recs.push(`<div class="y">⏳ <b>Bought, not sold for 6h+:</b> ${stuck.map((r) => esc(r.name) + (r.stuck > 1 ? ' ×' + r.stuck : '')).join(' · ')} — check the price on the transfer list.</div>`);
+    if (n < 15) recs.push(`<div class="y">ℹ️ Only ${n} sales so far — treat this as a first look; it gets reliable after a few days.</div>`);
+    $('repBox').innerHTML = `<div style="margin-bottom:8px">${n} sales · total <b class="${tot >= 0 ? 'pos' : 'neg'}">${tot >= 0 ? '+' : ''}${fmt(tot)}</b>${R.since ? ' · since ' + new Date(R.since).toLocaleDateString([], { day: 'numeric', month: 'short' }) : ''}</div><div class="recs">${recs.join('')}</div>
+      <table class="rep"><tr><th></th><th>Player</th><th class="r">Sold</th><th class="r">Total</th><th class="r">Avg</th><th class="r">Sells in</th></tr>${rows.map((r) => `<tr><td>${r.img ? `<img src="${esc(r.img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</td><td class="nm">${esc(r.name)}${r.stuck ? ' ⏳' : ''}</td><td class="r">${r.n}${r.losses ? `<span class="neg"> (${r.losses}↓)</span>` : ''}</td><td class="r ${r.net >= 0 ? 'pos' : 'neg'}">${r.n ? (r.net >= 0 ? '+' : '') + fmt(r.net) : '—'}</td><td class="r">${r.n ? fmt(r.avg) + `<div class="small">${r.pct}%</div>` : '—'}</td><td class="r">${mins(r.holdMin)}</td></tr>`).join('')}</table>
+      <p class="small" style="margin-top:6px">Net = sale − 5% EA tax − what you paid. "Sells in" = median time from purchase to sale (when the purchase was recorded). ⏳ = bought but not seen sold yet.</p>`;
+  }
   $('fchips').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; feedF = b.dataset.f; ls.set('mr.feedF', feedF); render(); });
   // Setup groups: remember which are open (Protection open the first time)
   { const op = ls.get('mr.grpOpen', { prot: true }); for (const d of document.querySelectorAll('details.grp')) { d.open = !!op[d.dataset.g]; d.addEventListener('toggle', () => { const o = ls.get('mr.grpOpen', {}); o[d.dataset.g] = d.open; ls.set('mr.grpOpen', o); }); } }
@@ -522,7 +541,7 @@
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
-    $('vers').textContent = 'App v36 · PC extension ' + (s.ext || '(updates on its next report)');
+    $('vers').textContent = 'App v37 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
@@ -540,6 +559,7 @@
     }
     $('profNote').innerHTML = s.profile && s.profile.wait ? '<span class="n" style="color:var(--tx)">In the bot now (Settings → Auto Buyer)' + (s.profile.readAt ? ' · read ' + new Date(s.profile.readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') + '</span>' + mLines([s.profile.wait, s.profile.cycle, s.profile.pause]) : 'Not read yet — the values are read from the bot\'s Settings the next time the Web App loads while the bot is stopped.';
     $('rcOn').setAttribute('aria-checked', !!s.resumeCoins); $('rcTx').textContent = s.coinWait ? '⏳ Waiting for the balance to reach ' + fmt(Math.round((s.stopBelow || 0) * 1.1)) + '…' : '';
+    $('riskTx').textContent = s.risk ? (s.risk.n ? `Learned from your runs: ${s.risk.n} soft ban${s.risk.n > 1 ? 's' : ''}, the earliest at ${Math.round(s.risk.sph / 0.9)}/h. Set the limit below that.` : 'Your runs so far: no soft bans recorded, so no limit is needed yet. Turn it on if you want a safety cap.') : '';
     if (s.limit) { $('limOn').setAttribute('aria-checked', !!s.limit.on); if (document.activeElement !== $('limSph')) $('limSph').value = s.limit.sph; }
     $('limTx').textContent = s.limitUntil ? '⏸ Paused by the limiter — resumes at ' + new Date(s.limitUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
     if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
