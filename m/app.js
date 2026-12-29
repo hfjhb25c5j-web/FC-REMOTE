@@ -559,7 +559,8 @@
     const age = s._t ? Date.now() - s._t : Infinity;
     const pill = $('pill'), kind = s.login || s.noTab ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
     if (s._t) document.body.classList.remove('loading');
-    if (s.ps5) { $('p5Pill').textContent = s.ps5.running ? 'RUNNING' : 'IDLE'; $('p5Pill').className = 'pill ' + (s.ps5.running ? 'on' : 'off'); }
+    if (s.ps5) { const p = s.ps5, prog = p.running && p.total ? ' · ' + Math.min(p.done + 1, p.total) + '/' + p.total + (p.cur ? ' · ' + p.cur : '') : ''; $('p5Pill').textContent = (p.running ? 'RUNNING' : 'IDLE') + prog; $('p5Pill').className = 'pill ' + (p.running ? 'on' : 'off');
+      const el = $('eaH'); if (p.running && el) { el.hidden = false; el.className = 'eah warn'; el.textContent = '🎮 PS5 routine running' + prog + ' — don\'t start Minty'; } }
     { const full = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.statusText || s.status || '—', m = String(full).match(/^([^(]+?)\s*(\(.*)$/);
       // big word on top ("RUNNING"), Minty's counters "(3/19) (7s)" small next to it
       $('pillTx').innerHTML = m ? esc(m[1]) + ` <small class="pt2">${esc(m[2])}</small>` : esc(full); }
@@ -589,7 +590,7 @@
       bump('profit', s.profit); bump('deals', s.deals); bump('daily', s.daily); bump('realP', s.sales && s.sales.net); render.prev = prev; }
     $('pgBox').className = 'mp pg runonly' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
     const stale = s._t && Date.now() - s._t > 150000;
-    { const e = s.ea, el = $('eaH'); if (!e) el.hidden = true; else { el.hidden = false; const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); const n = Object.values(e.codes || {}).reduce((a, x) => a + x, 0);
+    { const e = s.ea, el = $('eaH'); if (s.ps5 && s.ps5.running) { /* the PS5 line set above stays */ } else if (!e) el.hidden = true; else { el.hidden = false; const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); const n = Object.values(e.codes || {}).reduce((a, x) => a + x, 0);
       if (e.state === 'limit') { el.className = 'eah bad'; el.textContent = '🧊 EA limit (soft ban) · ' + (e.last ? e.last.st : '') + ' since ' + hm(e.since); }
       else if (e.state === 'captcha') { el.className = 'eah bad'; el.textContent = '🧩 EA wants a CAPTCHA · since ' + hm(e.since); }
       else if (e.state === 'session') { el.className = 'eah warn'; el.textContent = '🔑 EA session expired · ' + hm(e.since); }
