@@ -437,7 +437,9 @@
     const t0 = performance.now(), D = 650; const step = (t) => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = txt(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
   // ---- PS5 bot ----
   const p5Ask = (shot) => send('ps5', { action: 'status', shot: !!shot }, true);
-  const p5Run = (o, label) => { if (st && (st.running || st.paused)) return toast('Stop Minty first — FC on the PS5 signs the Web App out'); if (!confirm(label + '\n\nThe PC must not be touched until it ends. Each match it leaves counts as a loss. Start?')) return; send('ps5', Object.assign({ action: 'run' }, o)); setTimeout(() => p5Ask(false), 6000); };
+  let p5Times = 1;
+  document.querySelectorAll('#p5X button').forEach((b) => b.onclick = () => { p5Times = +b.dataset.x; document.querySelectorAll('#p5X button').forEach((x) => x.classList.toggle('on', x === b)); });
+  const p5Run = (o, label) => { if (st && (st.running || st.paused)) return toast('Stop Minty first — FC on the PS5 signs the Web App out'); if (!confirm(label + (p5Times > 1 ? ' × ' + p5Times : '') + '\n\nThe PC must not be touched until it ends. Each match it leaves counts as a loss. Start?')) return; send('ps5', Object.assign({ action: 'run' }, o, p5Times > 1 ? { times: p5Times } : {})); setTimeout(() => p5Ask(false), 6000); };
   $('p5Run').onclick = () => p5Run({}, 'Run PS4 + PS5 on the PS5');
   $('p5R4').onclick = () => p5Run({ rounds: 'PS4' }, 'Run the PS4 version only');
   $('p5R5').onclick = () => p5Run({ rounds: 'PS5' }, 'Run the PS5 version only');
