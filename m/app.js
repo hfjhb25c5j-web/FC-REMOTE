@@ -587,6 +587,12 @@
       bump('profit', s.profit); bump('deals', s.deals); bump('daily', s.daily); bump('realP', s.sales && s.sales.net); render.prev = prev; }
     $('pgBox').className = 'mp pg runonly' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
     const stale = s._t && Date.now() - s._t > 150000;
+    { const e = s.ea, el = $('eaH'); if (!e) el.hidden = true; else { el.hidden = false; const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); const n = Object.values(e.codes || {}).reduce((a, x) => a + x, 0);
+      if (e.state === 'limit') { el.className = 'eah bad'; el.textContent = '🧊 EA limit (soft ban) · ' + (e.last ? e.last.st : '') + ' since ' + hm(e.since); }
+      else if (e.state === 'captcha') { el.className = 'eah bad'; el.textContent = '🧩 EA wants a CAPTCHA · since ' + hm(e.since); }
+      else if (e.state === 'session') { el.className = 'eah warn'; el.textContent = '🔑 EA session expired · ' + hm(e.since); }
+      else if (e.lastSearchOk) { el.className = 'eah ' + (n ? 'warn' : 'good'); el.textContent = '✅ EA OK · last good search ' + hm(e.lastSearchOk) + (n ? ' · ' + Object.entries(e.codes).map(([c, k]) => c + '×' + k).join(' ') + ' in 30 min' : ''); }
+      else { el.className = 'eah'; el.textContent = '⚪ EA: no searches yet — checked while the bot runs'; } } }
     $('seen').textContent = s._t ? (stale ? '⚠️ PC not answering since ' + new Date(s._t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' — Chrome closed or PC asleep. The watchdog restarts Chrome within ~2 min.' : ago(s._t)) : '';
     $('runMin').textContent = s.runMin != null ? s.runMin + ' min' : '—';
     $('runMin').className = 'num' + (s.runMin >= 45 ? ' hot' : '');
