@@ -498,6 +498,25 @@
     const area = dPath + `V${H}H0Z`;
     el.innerHTML = `<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ee07f" stop-opacity=".38"/><stop offset="1" stop-color="#3ee07f" stop-opacity="0"/></linearGradient></defs>` + (lo < 0 ? `<line class="zl" x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}"/>` : '') + `<path class="ar" d="${area}"/><path class="ln" d="${dPath}"/>` + (pts.length ? '' : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">no sales yet today</text>`);
   }
+  // ---- profit per hour today, from the same sales points as the line above ----
+  function drawHours(pts) {
+    const box = $('hrs'); if (!pts.length) { box.hidden = true; return; } box.hidden = false;
+    const per = new Array(24).fill(0); let prev = 0;
+    for (const [t, c] of pts) { per[new Date(t).getHours()] += c - prev; prev = c; }
+    const nowH = new Date().getHours(), hi = Math.max(1, ...per.map(Math.abs)), W = 300 / 24, mid = 17;
+    let svg = '';
+    for (let h = 0; h <= 23; h++) {
+      const v = per[h], bh = Math.max(v ? 2 : 0, (Math.abs(v) / hi) * 15), x = h * W + 1.5, w = W - 3;
+      const y = v >= 0 ? mid - bh : mid; const col = v > 0 ? '#3ee07f' : v < 0 ? '#ef4444' : 'rgba(255,255,255,.08)';
+      svg += `<rect x="${x.toFixed(1)}" y="${(v ? y : mid - 1).toFixed(1)}" width="${w.toFixed(1)}" height="${(v ? bh : 2).toFixed(1)}" rx="1.5" fill="${col}" opacity="${h > nowH ? .25 : 1}"/>`;
+    }
+    svg += `<line x1="0" x2="300" y1="${mid}" y2="${mid}" stroke="rgba(255,255,255,.12)" stroke-width=".5"/>`;
+    [0, 6, 12, 18].forEach((h) => { svg += `<text x="${(h * W + 1).toFixed(1)}" y="33" font-size="6" fill="rgba(255,255,255,.4)">${String(h).padStart(2, '0')}</text>`; });
+    $('hrsSvg').innerHTML = svg;
+    const best = per.reduce((b, v, h) => (v > per[b] ? h : b), 0), fmt = (n) => (n >= 0 ? '+' : '') + Math.round(n).toLocaleString('en-US');
+    const active = per.filter((v) => v !== 0).length;
+    $('hrsTx').textContent = per[best] > 0 ? `By hour · best ${String(best).padStart(2, '0')}:00 (${fmt(per[best])}) · ${active} hour${active === 1 ? '' : 's'} with sales` : 'By hour · no profitable hour yet';
+  }
   // ---- profit by player ----
   $('repBtn').onclick = () => { $('repBox').textContent = 'Reading the sales history…'; send('report', {}, true); };
   const mins = (m) => (m == null ? '—' : m < 90 ? m + 'm' : (m / 60).toFixed(m < 600 ? 1 : 0) + 'h');
@@ -586,7 +605,7 @@
       { const ring = $('ring'); ring.hidden = !live; if (live) { const m = s.runMin || 0, cd = String(s.countdown || '').match(/(\d+):(\d+):(\d+)/), left = cd ? (+cd[1]) * 60 + (+cd[2]) : null; const f = left != null && m + left > 0 ? m / (m + left) : Math.min(1, m / 60); $('ringV').style.strokeDashoffset = String(213.6 * (1 - Math.max(0.02, Math.min(1, f)))); $('ringT').textContent = m; $('ringS').textContent = left != null ? '/ ' + (m + left) + 'm' : 'min'; } }
       // total worth = coins + what's on the transfer list
       { const c = s.coinsReal || s.coins; if (c != null) glide($('worth'), c + (s.listedValue || 0), fmt); else $('worth').textContent = '—'; }
-      drawSpark(s.spark || []);
+      drawSpark(s.spark || []); drawHours(s.spark || []);
       bump('profit', s.profit); bump('deals', s.deals); bump('daily', s.daily); bump('realP', s.sales && s.sales.net); render.prev = prev; }
     $('pgBox').className = 'mp pg runonly' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
     const stale = s._t && Date.now() - s._t > 150000;
