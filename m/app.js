@@ -375,8 +375,30 @@
       ${partial ? '<div class="small" style="margin-top:8px">The history starts ' + new Date(oldest).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' — older days are not recorded yet.</div>' : ''}`;
   }
   document.getElementById('dayX') && document.getElementById('dayX').addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); if (!b) return; dayN = +b.dataset.d; document.querySelectorAll('#dayX [data-d]').forEach((x) => x.classList.toggle('on', x === b)); drawDays(); });
+  // ---- records (kept on this phone, so they outlive the Transfer list history) ----
+  function drawRecords() {
+    const box = $('recBox'); if (!box) return;
+    const ok = (salesCache || []).filter((x) => x.net != null && x.bought > 0 && x.t); let R = ls.get('mr.records') || {}; const was = JSON.stringify(R), fresh = [];
+    const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+    const days = {}; for (const x of ok) { const k = dayKey(x.t); days[k] = days[k] || { v: 0, n: 0, t: x.t }; days[k].v += x.net; days[k].n++; }
+    const upd = (key, val, meta) => { if (val > 0 && (!R[key] || val > R[key].v)) { if (R[key]) fresh.push(key); R[key] = Object.assign({ v: val }, meta); } };
+    for (const k in days) upd('day', days[k].v, { t: days[k].t, n: days[k].n });
+    for (const x of ok) upd('deal', x.net, { t: x.t, name: x.name + (x.rating ? ' (' + x.rating + ')' : '') });
+    const wk = {}; for (const x of ok) { const d = new Date(x.t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = d.getTime(); wk[k] = (wk[k] || 0) + x.net; }
+    for (const k in wk) upd('week', wk[k], { t: +k });
+    // streak: days in a row ending today (or yesterday) with a positive day
+    let st = 0; const d0 = new Date(); d0.setHours(0, 0, 0, 0); for (let i = 0; i < 60; i++) { const k = dayKey(d0.getTime() - i * 86400000), v = days[k]; if (v && v.v > 0) st++; else if (i === 0) continue; else break; }
+    upd('streak', st, { t: Date.now() });
+    if (!Object.keys(R).length) { box.innerHTML = '<div class="small">Load the Transfer list once to start counting records.</div>'; return; }
+    if (JSON.stringify(R) !== was) ls.set('mr.records', R);
+    const f = (n) => '+' + fmt(Math.round(n)), dt = (t) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
+    const card = (k, label, val, sub, gold) => `<div class="rec${gold ? ' gold' : ''}${fresh.includes(k) ? ' new' : ''}"><span>${label}</span><b class="${k === 'streak' ? '' : 'pos'}">${val}</b><i>${sub}</i></div>`;
+    box.innerHTML = '<div class="recs">' + [R.day ? card('day', '📅 Best day', f(R.day.v), dt(R.day.t) + ' · ' + R.day.n + ' sales', true) : '', R.deal ? card('deal', '💎 Best deal', f(R.deal.v), esc(R.deal.name || '') + ' · ' + dt(R.deal.t)) : '', R.week ? card('week', '🗓 Best week', f(R.week.v), 'from ' + dt(R.week.t)) : '', card('streak', '🔥 Streak', (st || 0) + (st === 1 ? ' day' : ' days'), 'in profit in a row' + (R.streak && R.streak.v > st ? ' · best ' + R.streak.v : ''))].join('') + '</div>';
+    if (fresh.length && window.mrConfetti) { window.mrConfetti(); toast('🏆 New record: ' + fresh.map((k) => ({ day: 'best day', deal: 'best deal', week: 'best week', streak: 'streak' }[k])).join(', ')); }
+  }
   function drawPile(p, sl) {
     pileData = p; salesCache = sl; ls.set('mr.sales', sl);
+    drawRecords();
     drawDays();
     const active = (p.items || []).filter((x) => x.ts === 'active'), sold = (p.items || []).filter((x) => x.ts === 'closed' && x.bid > 0), expired = (p.items || []).filter((x) => x.ts === 'expired');
     const left = (sec) => (sec > 0 ? (sec >= 3600 ? Math.floor(sec / 3600) + 'h ' : '') + Math.floor((sec % 3600) / 60) + 'm left' : 'ending');
@@ -564,7 +586,11 @@
     // gallery: the players that made the most, as cards (gold for the top one, holo for the next)
     const top = sold.filter((r) => r.net > 0).sort((a, b) => b.net - a.net).slice(0, 6);
     const gal = top.length ? `<div class="gal">${top.map((r, i) => { const im = r.img || cardImg(r.name); return `<div class="gcard ${i === 0 ? 't-elite' : i < 3 ? 't-holo' : ''}"><span class="rk">${i + 1}</span>${im ? `<img src="${esc(im)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : '<div class="noimg">🃏</div>'}<b>${esc(r.name)}</b><span class="pos">+${fmt(r.net)}</span><i>${r.n} sale${r.n === 1 ? '' : 's'}</i></div>`; }).join('')}</div>` : '';
-    $('repBox').innerHTML = `${gal}<div style="margin-bottom:8px">${n} sales · total <b class="${tot >= 0 ? 'pos' : 'neg'}">${tot >= 0 ? '+' : ''}${fmt(tot)}</b>${R.since ? ' · since ' + new Date(R.since).toLocaleDateString([], { day: 'numeric', month: 'short' }) : ''}</div><div class="recs">${recs.join('')}</div>
+    const timed = sold.filter((r) => r.holdMin != null && r.n > 0), fast = timed.slice().sort((a, b) => a.holdMin - b.holdMin).slice(0, 4), slow = timed.slice().sort((a, b) => b.holdMin - a.holdMin).filter((r) => !fast.includes(r)).slice(0, 3), stuckL = sold.filter((r) => r.stuck > 0).sort((a, b) => b.stuck - a.stuck).slice(0, 4);
+    const maxH = Math.max(1, ...timed.map((r) => r.holdMin)), hm = (m) => (m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm');
+    const row = (r, cls) => `<div class="sp ${cls || ''}"><span class="nm">${esc(r.name)}</span><span class="bar"><i style="width:${Math.max(6, Math.round((r.holdMin / maxH) * 100))}%"></i></span><span class="tm">${hm(r.holdMin)}</span></div>`;
+    const speed = timed.length ? `<div class="speed"><div class="label">⏱ Time to sell <span class="small">(median, bought → sold)</span></div><h4>⚡ Sell fastest</h4>${fast.map((r) => row(r)).join('')}${slow.length ? '<h4>🐢 Sell slowest</h4>' + slow.map((r) => row(r, 'slow')).join('') : ''}${stuckL.length ? '<h4>🧱 Stuck now (listing expired)</h4>' + stuckL.map((r) => `<div class="sp slow"><span class="nm">${esc(r.name)}</span><span class="tm">${r.stuck}×</span></div>`).join('') : ''}</div>` : '';
+    $('repBox').innerHTML = `${gal}${speed}<div style="margin-bottom:8px">${n} sales · total <b class="${tot >= 0 ? 'pos' : 'neg'}">${tot >= 0 ? '+' : ''}${fmt(tot)}</b>${R.since ? ' · since ' + new Date(R.since).toLocaleDateString([], { day: 'numeric', month: 'short' }) : ''}</div><div class="recs">${recs.join('')}</div>
       <table class="rep"><tr><th></th><th>Player</th><th class="r">Sold</th><th class="r">Total</th><th class="r">Avg</th><th class="r">Sells in</th></tr>${rows.map((r) => `<tr><td>${r.img ? `<img src="${esc(r.img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</td><td class="nm">${esc(r.name)}${r.stuck ? ' ⏳' : ''}</td><td class="r">${r.n}${r.losses ? `<span class="neg"> (${r.losses}↓)</span>` : ''}</td><td class="r ${r.net >= 0 ? 'pos' : 'neg'}">${r.n ? (r.net >= 0 ? '+' : '') + fmt(r.net) : '—'}</td><td class="r">${r.n ? fmt(r.avg) + `<div class="small">${r.pct}%</div>` : '—'}</td><td class="r">${mins(r.holdMin)}</td></tr>`).join('')}</table>
       <p class="small" style="margin-top:6px">Net = sale − 5% EA tax − what you paid. "Sells in" = median time from purchase to sale (when the purchase was recorded). ⏳ = on the transfer list as expired (listing ended unsold).</p>`;
   }
@@ -581,7 +607,7 @@
   let tab = 'live', seenCount = ls.get('mr.seenT', 0);
   const TABS = ['live', 'feed', 'bot', 'setup'];
   const showTab = (t) => { { const from = TABS.indexOf(tab), to = TABS.indexOf(t); document.querySelectorAll('[data-v]').forEach((v) => v.classList.remove('sl-r', 'sl-l')); const v = document.querySelector(`[data-v="${t}"]`); if (v && from >= 0 && to >= 0 && from !== to) v.classList.add(to > from ? 'sl-r' : 'sl-l'); } tab = t; document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t)); document.querySelectorAll('[data-v]').forEach((v) => (v.hidden = v.dataset.v !== t)); if (t === 'feed') { seenCount = events[0] ? events[0].t : 0; ls.set('mr.seenT', seenCount); } window.scrollTo(0, 0); render(); if (t === 'feed') showFeedSub(); };
-  showFeedSub(); drawDays();
+  showFeedSub(); drawDays(); setTimeout(drawRecords, 0);
   const ICON = { warn: '⚠️', deal: '🎯', info: '•' };
   const esc = (t) => String(t ?? '').replace(/[<&"]/g, (c) => (c === '<' ? '&lt;' : c === '&' ? '&amp;' : '&quot;'));
   const splitIcon = (t) => { const m = String(t).match(/^([^\w\s(]{1,4})\s+([\s\S]*)$/u); return m ? [m[1], m[2]] : [null, String(t)]; };
