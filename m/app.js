@@ -348,8 +348,33 @@
   let salesCache = ls.get('mr.sales', []);
   const cardImg = (name) => { const d = (dealsData && dealsData.rows || []).find((r) => r.img && name && r.name.startsWith(name.split(' ').pop())); return d ? d.img : null; };
   const pimg = (x) => cardImg(x.name) || x.img;
+  // ---- profit by day, from the sales the Transfer list already returned (no extra EA requests) ----
+  let dayN = 7;
+  function drawDays() {
+    const box = $('dayBox'); if (!box) return;
+    const ok = (salesCache || []).filter((x) => x.net != null && x.bought > 0 && x.t);
+    if (!ok.length) { box.innerHTML = '<div class="small">Sales are read from the Transfer list. <button class="link" id="dayLoad">Load them</button></div>'; $('dayLoad').onclick = () => $('pileBtn').click(); return; }
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0); const days = [];
+    for (let i = dayN - 1; i >= 0; i--) { const s0 = d0.getTime() - i * 86400000; days.push({ t: s0, v: 0, n: 0 }); }
+    for (const x of ok) { const i = Math.floor((x.t - (d0.getTime() - (dayN - 1) * 86400000)) / 86400000); if (i >= 0 && i < dayN) { days[i].v += x.net; days[i].n++; } }
+    const hi = Math.max(1, ...days.map((d) => Math.abs(d.v))), W = 300, H = 110, bw = W / dayN, mid = days.some((d) => d.v < 0) ? H * 0.72 : H - 14;
+    let svg = '';
+    days.forEach((d, i) => { const h = Math.max(d.v ? 3 : 0, (Math.abs(d.v) / hi) * (mid - 8)), x = i * bw + bw * 0.18, w = bw * 0.64, y = d.v >= 0 ? mid - h : mid;
+      const today = i === dayN - 1, col = d.v > 0 ? (today ? 'url(#dg)' : '#3ee07f') : d.v < 0 ? '#ef4444' : 'rgba(255,255,255,.08)';
+      svg += `<rect x="${x.toFixed(1)}" y="${(d.v ? y : mid - 1.5).toFixed(1)}" width="${w.toFixed(1)}" height="${(d.v ? h : 3).toFixed(1)}" rx="3" fill="${col}"/>`;
+      if (dayN <= 14 || i % 5 === 0 || today) svg += `<text x="${(x + w / 2).toFixed(1)}" y="${H - 2}" text-anchor="middle" font-size="8" fill="rgba(255,255,255,${today ? '.8' : '.4'})">${today ? 'today' : new Date(d.t).toLocaleDateString([], { day: 'numeric', month: 'numeric' })}</text>`; });
+    svg = `<defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#3ee07f"/></linearGradient></defs><line x1="0" x2="300" y1="${mid}" y2="${mid}" stroke="rgba(255,255,255,.12)" stroke-width=".6"/>` + svg;
+    const tot = days.reduce((a, d) => a + d.v, 0), act = days.filter((d) => d.n), best = days.reduce((b, d) => (d.v > b.v ? d : b), days[0]);
+    const f = (n) => (n >= 0 ? '+' : '') + fmt(Math.round(n));
+    const oldest = ok.reduce((m, x) => Math.min(m, x.t), Infinity), partial = oldest > d0.getTime() - (dayN - 1) * 86400000;
+    box.innerHTML = `<svg viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}</svg>
+      <div class="dstat3"><div><b class="${tot >= 0 ? 'pos' : 'neg'}">${f(tot)}</b><span>${dayN} days</span></div><div><b>${act.length ? f(tot / act.length) : '—'}</b><span>per active day</span></div><div><b class="pos">${best.v > 0 ? f(best.v) : '—'}</b><span>${best.v > 0 ? 'best · ' + new Date(best.t).toLocaleDateString([], { weekday: 'short' }) : 'best day'}</span></div></div>
+      ${partial ? '<div class="small" style="margin-top:8px">The history starts ' + new Date(oldest).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' — older days are not recorded yet.</div>' : ''}`;
+  }
+  document.getElementById('dayX') && document.getElementById('dayX').addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); if (!b) return; dayN = +b.dataset.d; document.querySelectorAll('#dayX [data-d]').forEach((x) => x.classList.toggle('on', x === b)); drawDays(); });
   function drawPile(p, sl) {
     pileData = p; salesCache = sl; ls.set('mr.sales', sl);
+    drawDays();
     const active = (p.items || []).filter((x) => x.ts === 'active'), sold = (p.items || []).filter((x) => x.ts === 'closed' && x.bid > 0), expired = (p.items || []).filter((x) => x.ts === 'expired');
     const left = (sec) => (sec > 0 ? (sec >= 3600 ? Math.floor(sec / 3600) + 'h ' : '') + Math.floor((sec % 3600) / 60) + 'm left' : 'ending');
     const row = (img, name, meta, val, cls) => `<div class="pitem">${img ? `<img src="${esc(img)}" referrerpolicy="no-referrer" alt="">` : ''}<div class="pi"><div class="pn">${esc(name)}</div><div class="pm">${meta}</div></div><div class="pv ${cls || ''}">${val}</div></div>`;
@@ -552,7 +577,7 @@
   $('profiles').innerHTML = PROFILES.map(([k, n, v]) => `<button class="chip" data-prof="${k}"><span style="flex:1;min-width:0"><span class="n">${n}</span>${mLines(v.split(' · '))}</span><span class="ck"></span></button>`).join('');
   let tab = 'live', seenCount = ls.get('mr.seenT', 0);
   const showTab = (t) => { tab = t; document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t)); document.querySelectorAll('[data-v]').forEach((v) => (v.hidden = v.dataset.v !== t)); if (t === 'feed') { seenCount = events[0] ? events[0].t : 0; ls.set('mr.seenT', seenCount); } window.scrollTo(0, 0); render(); if (t === 'feed') showFeedSub(); };
-  showFeedSub();
+  showFeedSub(); drawDays();
   const ICON = { warn: '⚠️', deal: '🎯', info: '•' };
   const esc = (t) => String(t ?? '').replace(/[<&"]/g, (c) => (c === '<' ? '&lt;' : c === '&' ? '&amp;' : '&quot;'));
   const splitIcon = (t) => { const m = String(t).match(/^([^\w\s(]{1,4})\s+([\s\S]*)$/u); return m ? [m[1], m[2]] : [null, String(t)]; };
