@@ -609,11 +609,11 @@
       bump('profit', s.profit); bump('deals', s.deals); bump('daily', s.daily); bump('realP', s.sales && s.sales.net); render.prev = prev; }
     $('pgBox').className = 'mp pg runonly' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
     const stale = s._t && Date.now() - s._t > 150000;
-    { const e = s.ea, el = $('eaH'); if (s.ps5 && s.ps5.running) { /* the PS5 line set above stays */ } else if (!e) el.hidden = true; else { el.hidden = false; const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); const n = Object.values(e.codes || {}).reduce((a, x) => a + x, 0);
+    { const e = s.ea, el = $('eaH'); if (s.ps5 && s.ps5.running) { /* the PS5 line set above stays */ } else if (!e) el.hidden = true; else { el.hidden = false; const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); const bad = Object.entries(e.codes || {}).filter(([c]) => c !== '401'), n = bad.reduce((a, [, x]) => a + x, 0);   // 401 = session renewal, not a warning
       if (e.state === 'limit') { el.className = 'eah bad'; el.textContent = '🧊 EA limit (soft ban) · ' + (e.last ? e.last.st : '') + ' since ' + hm(e.since); }
       else if (e.state === 'captcha') { el.className = 'eah bad'; el.textContent = '🧩 EA wants a CAPTCHA · since ' + hm(e.since); }
       else if (e.state === 'session') { el.className = 'eah warn'; el.textContent = '🔑 EA session expired · ' + hm(e.since); }
-      else if (e.lastSearchOk) { el.className = 'eah ' + (n ? 'warn' : 'good'); el.textContent = '✅ EA OK · searched ' + hm(e.lastSearchOk) + (n ? ' · ' + Object.entries(e.codes).map(([c, k]) => c + '×' + k).join(' ') + ' in 30 min' : ''); }
+      else if (e.lastSearchOk) { el.className = 'eah ' + (n ? 'warn' : 'good'); el.textContent = '✅ EA OK · searched ' + hm(e.lastSearchOk) + (n ? ' · ' + bad.map(([c, k]) => c + '×' + k).join(' ') + ' in 30 min' : ''); }
       else { el.className = 'eah'; el.textContent = '⚪ EA: no searches yet — checked while the bot runs'; } } }
     $('seen').textContent = s._t ? (stale ? '⚠️ PC not answering since ' + new Date(s._t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' — Chrome closed or PC asleep. The watchdog restarts Chrome within ~2 min.' : ago(s._t)) : '';
     $('runMin').textContent = s.runMin != null ? s.runMin + ' min' : '—';
