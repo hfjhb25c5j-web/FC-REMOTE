@@ -796,3 +796,31 @@ window.mrCoins = () => { if (matchMedia('(prefers-reduced-motion: reduce)').matc
   const mark = () => document.querySelectorAll('#accs [data-acc]').forEach((b) => b.classList.toggle('on', b.dataset.acc === get('mr.acc', 'teal')));
   document.querySelectorAll('#accs [data-acc]').forEach((b) => b.addEventListener('click', () => { const a = b.dataset.acc; localStorage.setItem('mr.acc', JSON.stringify(a)); if (a === 'teal') delete R.dataset.acc; else R.dataset.acc = a; mark(); }));
   mark(); const cs = document.getElementById('cmpOn'); if (cs) { cs.setAttribute('aria-checked', get('mr.compact', false)); cs.addEventListener('click', () => { const v = !get('mr.compact', false); localStorage.setItem('mr.compact', JSON.stringify(v)); cs.setAttribute('aria-checked', v); if (v) R.dataset.compact = '1'; else delete R.dataset.compact; }); } }
+
+// "Share today": draws a summary picture of the day and opens the phone's share sheet
+{ const btn = document.getElementById('shareDay'); if (btn) btn.addEventListener('click', async () => {
+    let st = {}; try { st = JSON.parse(localStorage.getItem('mr.status')) || {}; } catch (e) { /* none */ }
+    let sl = []; try { sl = JSON.parse(localStorage.getItem('mr.sales')) || []; } catch (e) { /* none */ }
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0); const today = sl.filter((x) => x.t >= d0.getTime() && x.net != null && x.bought > 0);
+    const sa = st.sales || {}, td = st.todayDeals || {}, net = sa.net != null ? sa.net : today.reduce((a, x) => a + x.net, 0);
+    const best = today.slice().sort((a, b) => b.net - a.net)[0];
+    const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const css = getComputedStyle(document.documentElement), ac = (css.getPropertyValue('--ac') || '#00adb5').trim(), acl = (css.getPropertyValue('--acl') || '#3fdde4').trim();
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#0d1418'); bg.addColorStop(1, '#141024'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const glow = g.createRadialGradient(W * 0.2, 120, 0, W * 0.2, 120, 700); glow.addColorStop(0, ac + '55'); glow.addColorStop(1, 'transparent'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    const fmt2 = (n) => Math.round(n).toLocaleString('en-US'), F = (w, sz) => `${w} ${sz}px -apple-system, "SF Pro Display", Inter, Arial`;
+    g.fillStyle = '#fff'; g.font = F(800, 46); g.fillText('MR Remote', 80, 120); g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(600, 34); g.fillText(new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), 80, 172);
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = F(700, 34); g.fillText('REAL PROFIT TODAY', 80, 330);
+    g.fillStyle = net >= 0 ? '#3ee07f' : '#f87171'; g.font = F(900, 150); g.fillText((net >= 0 ? '+' : '') + fmt2(net), 72, 480);
+    const box = (x, y, w, label, val) => { g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.roundRect(x, y, w, 170, 28); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(700, 28); g.fillText(label, x + 32, y + 58); g.fillStyle = '#fff'; g.font = F(800, 56); g.fillText(val, x + 32, y + 132); };
+    box(80, 560, 290, 'SOLD', String(sa.n || today.length || 0)); box(395, 560, 290, 'BOUGHT', String(td.won || 0)); box(710, 560, 290, 'POTENTIAL', td.potential ? '+' + fmt2(td.potential / 1000) + 'K' : '—');
+    // hour bars
+    const per = new Array(24).fill(0); let prev = 0; for (const [t, cum] of (st.spark || [])) { per[new Date(t).getHours()] += cum - prev; prev = cum; }
+    const hi = Math.max(1, ...per.map(Math.abs)), bx = 80, by = 1000, bw = (W - 160) / 24;
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.font = F(700, 28); g.fillText('BY HOUR', 80, 800);
+    per.forEach((v, h) => { const bh = Math.max(v ? 8 : 4, (Math.abs(v) / hi) * 160); g.fillStyle = v > 0 ? acl : v < 0 ? '#f87171' : 'rgba(255,255,255,.08)'; g.beginPath(); g.roundRect(bx + h * bw + 4, v >= 0 ? by - bh : by, bw - 8, bh, 6); g.fill(); });
+    if (best) { g.fillStyle = 'rgba(250,204,21,.12)'; g.beginPath(); g.roundRect(80, 1080, W - 160, 150, 28); g.fill(); g.strokeStyle = 'rgba(250,204,21,.5)'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fde68a'; g.font = F(700, 28); g.fillText('⭐ BEST DEAL', 112, 1135); g.fillStyle = '#fff'; g.font = F(800, 46); g.fillText(String(best.name || '').slice(0, 22) + (best.rating ? ' (' + best.rating + ')' : ''), 112, 1195); g.fillStyle = '#3ee07f'; g.textAlign = 'right'; g.fillText('+' + fmt2(best.net), W - 112, 1195); g.textAlign = 'left'; }
+    g.fillStyle = 'rgba(255,255,255,.3)'; g.font = F(600, 26); g.fillText('EA FC 27 · Ultimate Team', 80, 1300);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png')); const file = new File([blob], 'mr-remote-today.png', { type: 'image/png' });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Today' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    const u = URL.createObjectURL(blob), w = window.open(u, '_blank'); if (!w) { const a = document.createElement('a'); a.href = u; a.download = 'mr-remote-today.png'; a.click(); } }); }
