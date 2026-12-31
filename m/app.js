@@ -243,13 +243,16 @@
   // ---------- deals / freshness / log controls ----------
   let dealsData = ls.get('mr.deals', null), dealFilter = 'all';
   const ST = (x) => (/WON/i.test(x) ? 'won' : /LOST/i.test(x) ? 'lost' : 'other');
+  // search ignores case and accents (Kaká = kaka)
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  setTimeout(() => { const fs = $('fSearch'), ds = $('dSearch'); if (fs) fs.addEventListener('input', () => render()); if (ds) ds.addEventListener('input', () => drawDeals()); }, 0);
   const drawDeals = (dl) => {
     if (dl) { dealsData = dl; ls.set('mr.deals', dl); }
     if (!dealsData) return;
     const rows = dealsData.rows || [];
     const won = rows.filter((r) => ST(r.status) === 'won');
     const sum = (a, k) => a.reduce((t, r) => t + (r[k] || 0), 0);
-    const list = rows.filter((r) => dealFilter === 'all' || ST(r.status) === dealFilter);
+    const dq = norm(($('dSearch') || {}).value), list = rows.filter((r) => (dealFilter === 'all' || ST(r.status) === dealFilter) && (!dq || norm(r.name).includes(dq)));
     $('dealsList').innerHTML = `<div class="dstats"><div><b>${won.length}</b><span>bought</span></div><div><b>${fmt(sum(won, 'buy'))}</b><span>spent</span></div><div><b class="pos">+${fmt(sum(won, 'profit'))}</b><span>potential</span></div></div>
       <div class="segs" style="margin:10px 0 12px">${[['all', 'All ' + rows.length], ['won', 'Won ' + won.length], ['lost', 'Lost ' + rows.filter((r) => ST(r.status) === 'lost').length], ['other', 'Skipped ' + rows.filter((r) => ST(r.status) === 'other').length]].map(([k, l]) => `<button class="seg${k === dealFilter ? ' on' : ''}" data-df="${k}">${l}</button>`).join('')}</div>
       <div class="dgrid">${list.map((r) => `<div class="dcard ${ST(r.status)}${r.profit >= 50000 ? ' t-elite' : r.profit >= 20000 ? ' t-holo' : ''}">${r.img ? `<img src="${esc(r.img)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : '<div class="noimg">🃏</div>'}
@@ -488,7 +491,7 @@
   // ---- deal detail sheet ----
   $('dealsList').addEventListener('click', (e) => {
     const c = e.target.closest('.dcard'); if (!c || e.target.closest('img') && false) return;
-    const i = [...$('dealsList').querySelectorAll('.dcard')].indexOf(c); const rows = (dealsData.rows || []).filter((r) => dealFilter === 'all' || ST(r.status) === dealFilter); const r = rows[i]; if (!r) return;
+    const i = [...$('dealsList').querySelectorAll('.dcard')].indexOf(c); const dq = norm(($('dSearch') || {}).value), rows = (dealsData.rows || []).filter((r) => (dealFilter === 'all' || ST(r.status) === dealFilter) && (!dq || norm(r.name).includes(dq))); const r = rows[i]; if (!r) return;
     const sale = salesCache.find((x) => x.name && r.name.startsWith(x.name.split(' ').pop()) && x.t >= (r.t || 0));
     $('sheetBody').innerHTML = (r.img ? `<img src="${esc(r.img)}" referrerpolicy="no-referrer" alt="">` : '') + `<div style="font-family:var(--cond);font-size:24px;font-weight:700;text-align:center">${esc(r.color || '')} ${esc(r.name)}</div>`
       + [['Status', esc(r.status)], ['Buy Now price', fmt(r.buy)], ['Potential profit (bot)', '+' + fmt(r.profit)], ['Found', r.t ? new Date(r.t).toLocaleString() : '—'], ['Sold for', sale ? fmt(sale.sold) : 'not yet'], ['Real profit', sale ? `<b class="${sale.net >= 0 ? 'pos' : 'neg'}">${sale.net >= 0 ? '+' : ''}${fmt(sale.net)}</b>` : '—']].map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
@@ -700,7 +703,7 @@
     if (document.activeElement !== $('sb')) $('sb').value = s.stopBelow != null ? fmt(s.stopBelow) : '';
     const off = !s._t ? 'No word from the PC yet. Tap ↻ and wait up to 30 s — Chrome must be open on the PC.' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : '';
     $('offline').hidden = !off; $('offTxt').textContent = off;
-    { const list = events.filter((e) => feedF === 'all' || evKind(e) === feedF).slice(0, 80); let last = '', h = '';
+    { const fq = norm(($('fSearch') || {}).value), list = events.filter((e) => (feedF === 'all' || evKind(e) === feedF) && (!fq || norm(e.text).includes(fq))).slice(0, 80); let last = '', h = '';
       const fold = []; for (const e of list) { const p = fold[fold.length - 1]; if (p && p.e.text === e.text && p.e.t - e.t < 15 * 60000) p.n++; else fold.push({ e, n: 1 }); }
       for (const { e, n } of fold) { const dl = dayLabel(e.t); if (dl !== last) { h += `<div class="dayh">${dl}</div>`; last = dl; } h += n > 1 ? evHtml(e).replace('</time>', `</time><span class="rep">×${n} in a row</span>`) : evHtml(e); }
       $('feed').innerHTML = h || `<div class="empty">${events.length ? 'Nothing of this kind yet.' : 'No events yet. Deals, stops and warnings show up here.'}</div>`;
