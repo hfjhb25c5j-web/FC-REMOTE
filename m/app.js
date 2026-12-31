@@ -627,7 +627,7 @@
     $('coinsR').textContent = real ? fmt(s.coinsReal) : fmt(s.coins);
     $('coinsSub').textContent = real ? 'EA · ' + ago(s.coinsAt) + (s.coins != null && s.coins !== s.coinsReal ? ' · Web App ' + fmt(s.coins) : '') : 'Web App · tap to ask EA';
     document.querySelectorAll('[data-ce]').forEach((b) => b.classList.toggle('on', +b.dataset.ce === (s.coinEvery || 0)));
-    const sa = s.sales; if (sa) glide($('realP'), sa.net, (v) => (v >= 0 ? '+' : '') + fmt(v)); else $('realP').textContent = '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : ''); $('realSub').textContent = sa ? sa.n + ' sold today' + (sa.unknown ? ' · ' + sa.unknown + ' not counted' : '') : '';
+    const sa = s.sales; if (sa) { const el = $('realP'), was = +el.dataset.gv; if (isFinite(was) && sa.net > was) { const d = sa.net - was, c = document.createElement('span'); c.className = 'gain'; c.textContent = '+' + fmt(d); el.parentNode.style.position = 'relative'; el.parentNode.appendChild(c); setTimeout(() => c.remove(), 2600); el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } glide(el, sa.net, (v) => (v >= 0 ? '+' : '') + fmt(v)); } else $('realP').textContent = '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : '') + ($('realP').classList.contains('pulse') ? ' pulse' : ''); $('realSub').textContent = sa ? sa.n + ' sold today' + (sa.unknown ? ' · ' + sa.unknown + ' not counted' : '') : '';
     $('listedN').textContent = s.listed != null ? s.listed : '—'; $('listedV').textContent = s.listedValue ? fmt(s.listedValue) + ' total' : '';
     drawWp();
     if (s.push) { $('pushOn').setAttribute('aria-checked', !!s.push.on); $('pushTopic').value = s.push.topic || ''; }
@@ -688,3 +688,9 @@
 (() => { const upd = (el) => el.classList.toggle('atend', el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
   document.querySelectorAll('.segs').forEach((el) => { el.addEventListener('scroll', () => upd(el), { passive: true }); upd(el); });
   window.addEventListener('resize', () => document.querySelectorAll('.segs').forEach(upd)); setTimeout(() => document.querySelectorAll('.segs').forEach(upd), 800); })();
+
+// long helper texts in Setup/Bot: show two lines, tap to read the rest
+(() => { const mark = () => document.querySelectorAll('.view[data-v="setup"] .small, .view[data-v="bot"] .small').forEach((el) => {
+    if (el.dataset.clamp || el.closest('button') || el.querySelector('input,button,select')) return; if ((el.textContent || '').trim().length < 110) return;
+    el.dataset.clamp = 1; el.classList.add('clamp'); el.addEventListener('click', () => el.classList.toggle('open')); });
+  mark(); setTimeout(mark, 1500); document.addEventListener('click', (e) => { if (e.target.closest('[data-tab],.grp summary')) setTimeout(mark, 300); }); })();
