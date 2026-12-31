@@ -3,8 +3,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MR Remote"><meta name="theme-color" content="#0b1015"><meta name="color-scheme" content="dark">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png?v=2"><title>MR Remote</title>
-<script>(function(){var V=54;var q=location.search.match(/[?&]v=(\d+)/);
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png?v=3"><title>MR Remote</title>
+<script>(function(){var V=55;var q=location.search.match(/[?&]v=(\d+)/);
 fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var n=parseInt(t,10);if(n>V&&!(q&&+q[1]>=n))location.replace(location.pathname+'?v='+n+location.hash)}).catch(function(){})})();</script>
 <style>
 :root{--bg:#15191d;--s1:rgba(33,36,38,.96);--s2:#2d3849;--line:rgba(0,173,181,.28);--tx:#fcfcfc;--mu:#9aa8b8;--ac:#00adb5;--ac2:#008a91;--warn:#f5c84c;--bad:#ef5350;--ok:#05c253;--pill:linear-gradient(135deg,#3d4a5c 0%,#2d3849 100%);--r:12px;--ease:cubic-bezier(.23,1,.32,1);--cond:'Barlow Condensed','Arial Narrow',sans-serif}
@@ -349,8 +349,22 @@ nav#nav{background:rgba(12,17,23,.94)!important;-webkit-backdrop-filter:blur(16p
 .gcard.t-elite{background:linear-gradient(160deg,rgba(250,204,21,.16),rgba(255,255,255,.02));border-color:rgba(250,204,21,.5);box-shadow:0 8px 22px -12px rgba(234,179,8,.7)}.gcard.t-elite .rk{color:#fde68a}
 .gcard.t-holo{background:linear-gradient(160deg,rgba(167,139,250,.14),rgba(94,234,212,.05));border-color:rgba(167,139,250,.45)}
 .gcard.t-holo::after,.gcard.t-elite::after{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.4) 46%,rgba(255,200,120,.25) 52%,transparent 68%);background-size:250% 100%;animation:holo 4.2s ease-in-out infinite}
+
+/* v55: ambient light in the status colour, behind everything */
+body::before{content:'';position:fixed;inset:-20vh -20vw auto;height:70vh;pointer-events:none;z-index:0;opacity:.8;transition:background 1.2s ease,opacity 1.2s ease;background:radial-gradient(60% 55% at 50% 0%,rgba(94,234,212,.16),transparent 70%)}
+body[data-st="run"]::before{background:radial-gradient(60% 55% at 50% 0%,rgba(34,197,94,.30),transparent 70%)}
+body[data-st="pause"]::before{background:radial-gradient(60% 55% at 50% 0%,rgba(234,179,8,.28),transparent 70%)}
+body[data-st="bad"]::before{background:radial-gradient(60% 55% at 50% 0%,rgba(239,68,68,.30),transparent 70%)}
+body[data-st="ps5"]::before{background:radial-gradient(60% 55% at 50% 0%,rgba(59,130,246,.32),transparent 70%)}
+/* PS5 card: small screenshot that opens on tap, round progress bar */
+#p5Shot img{width:100%;max-height:150px;object-fit:cover;object-position:center;border-radius:12px;cursor:zoom-in;transition:max-height .35s ease;display:block}
+#p5Shot.open img{max-height:none;object-fit:contain;cursor:zoom-out}
+#p5Shot:not(:empty)::after{content:'Tap the picture to see all of it';display:block;font-size:11px;color:var(--mu);margin-top:4px;text-align:center}
+#p5Shot.open::after{content:'Tap to shrink'}
+.p5prog{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:10px 0 2px}
+.p5prog i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#818cf8);transition:width .6s ease}
 </style></head><body class="loading">
-<header><h1><span class="logo">MR</span>Remote <span id="appV" style="font-size:11px;color:var(--mu);font-weight:600">v54</span></h1><div class="conn"><span id="dot" class="dot"></span><span id="conn">…</span></div>
+<header><h1><span class="logo">MR</span>Remote <span id="appV" style="font-size:11px;color:var(--mu);font-weight:600">v55</span></h1><div class="conn"><span id="dot" class="dot"></span><span id="conn">…</span></div>
 <button id="refresh" class="icon-btn" aria-label="Refresh"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></header>
 
 <section id="pair" hidden><div class="card"><div class="label">Pair this phone</div><p class="small" style="margin:8px 0 12px">On the PC, click the MR Remote extension icon in Chrome and scan its QR code with the iPhone camera.</p>
@@ -426,7 +440,7 @@ nav#nav{background:rgba(12,17,23,.94)!important;-webkit-backdrop-filter:blur(16p
  <section class="card" data-bsec="p" hidden><div class="row" style="justify-content:space-between"><div class="label">🎮 PS5 bot</div><span class="pill" id="p5Pill">—</span></div>
   <p class="small" style="margin-top:6px">Runs FC 27 Squad Battles on the PS5 from the PC (chiaki-ng): PS4 version, then PS5 version. Minty must be stopped — FC opening on the PS5 signs the Web App out. Each match it leaves counts as a loss.</p>
   <div class="segs" id="p5X" style="margin-bottom:10px;align-items:center"><span class="small" style="padding:0 6px">Times</span><button class="seg on" data-x="1">×1</button><button class="seg" data-x="2">×2</button><button class="seg" data-x="3">×3</button><button class="seg" data-x="5">×5</button></div><div class="p5grid"><button class="btn start" id="p5Run">▶ Run PS4 + PS5</button><button class="tbtn" id="p5R4">PS4 only</button><button class="tbtn" id="p5R5">PS5 only</button><button class="tbtn" id="p5Test">🔌 Test connection</button><button class="btn stop" id="p5Stop">■ Stop</button></div>
-  <div class="p5last" id="p5Last"></div>
+  <div class="p5prog" id="p5Prog" hidden><i id="p5ProgBar"></i></div><div class="p5last" id="p5Last"></div>
   <div id="p5Shot"></div>
   <div class="row" style="justify-content:space-between;margin-top:10px"><div class="label" style="font-size:13px!important">Log</div><button class="sbtn ghost" id="p5Ref" style="height:32px;padding:0 12px">↻ Refresh</button></div>
   <pre class="p5log" id="p5Log">Tap Refresh.</pre></section>
@@ -530,4 +544,4 @@ nav#nav{background:rgba(12,17,23,.94)!important;-webkit-backdrop-filter:blur(16p
 <div id="toast"></div><div id="sheet" hidden><div class="sheet-in"><div class="grab"></div><div id="sheetBody"></div><button class="sbtn ghost" id="sheetClose" style="width:100%;margin-top:12px">Close</button></div></div>
 <div id="ptr">↓ Pull to refresh</div>
 <div id="viewer" hidden><img id="viewImg" alt=""></div>
-<script src="crypto.js?v=54"></script><script src="app.js?v=54"></script></body></html>
+<script src="crypto.js?v=55"></script><script src="app.js?v=55"></script></body></html>

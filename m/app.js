@@ -600,6 +600,9 @@
     $('waCard').hidden = !showWa;
     if (showWa) { $('waTitle').textContent = s.noTab ? 'Web App is closed' : 'Logged out'; $('waTx').textContent = s.noTab ? 'Open it on the PC from here.' : 'Press the Web App Login button from here.'; $('waBtn').textContent = s.noTab ? '🌐 Open' : '🔐 Log in'; }
     $('hero').className = 'mp st hero ' + (s.running ? 'run' : kind);
+    { const p5 = s.ps5 && s.ps5.running, bad = !!(s.login || (s.ea && /limit|captcha/.test(s.ea.state)) || (s._t && Date.now() - s._t > 150000));
+      document.body.dataset.st = p5 ? 'ps5' : bad ? 'bad' : s.paused ? 'pause' : s.running ? 'run' : 'idle';
+      const pg = $('p5Prog'); if (pg) { const on = !!(p5 && s.ps5.total); pg.hidden = !on; if (on) $('p5ProgBar').style.width = Math.min(100, Math.round((s.ps5.done / s.ps5.total) * 100)) + '%'; } }
     { const live = !!(s.running || s.paused), pr = s.profile && s.profile.preset;
       $('heroSub').textContent = live ? [pr, s.runMin != null ? s.runMin + ' min' : null, s.sph ? s.sph + '/h' : null].filter(Boolean).join(' · ') : '';
       $('runStrip').hidden = !live; document.querySelector('.mh').classList.toggle('idle', !live);
@@ -698,3 +701,5 @@
     if (el.dataset.clamp || el.closest('button') || el.querySelector('input,button,select')) return; if ((el.textContent || '').trim().length < 110) return;
     el.dataset.clamp = 1; el.classList.add('clamp'); el.addEventListener('click', () => el.classList.toggle('open')); });
   mark(); setTimeout(mark, 1500); document.addEventListener('click', (e) => { if (e.target.closest('[data-tab],.grp summary')) setTimeout(mark, 300); }); })();
+
+{ const ps = document.getElementById('p5Shot'); if (ps) ps.addEventListener('click', (e) => { if (e.target.tagName === 'IMG') ps.classList.toggle('open'); }); }
