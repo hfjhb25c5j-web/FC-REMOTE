@@ -597,7 +597,7 @@
     return null;
   };
   // a fresh purchase or sale slides in at the top for a few seconds
-  function dealBanner(e) { const b = $('dban'); if (!b || document.hidden) return; b.innerHTML = evHtml(e); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); clearTimeout(dealBanner.t); dealBanner.t = setTimeout(() => b.classList.remove('show'), 4500); b.onclick = () => { b.classList.remove('show'); showTab('feed'); }; }
+  function dealBanner(e) { const b = $('dban'); if (!b || document.hidden) return; b.innerHTML = evHtml(e); if (b.querySelector('.t-elite')) { const host = b.querySelector('.ev'); for (let i = 0; i < 14; i++) { const sp = document.createElement('i'); sp.className = 'spark'; const ang = (i / 14) * Math.PI * 2, d = 40 + Math.random() * 46; sp.style.setProperty('--dx', Math.cos(ang) * d + 'px'); sp.style.setProperty('--dy', Math.sin(ang) * d * 0.6 + 'px'); sp.style.animationDelay = (Math.random() * 0.15) + 's'; host.appendChild(sp); } } b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); clearTimeout(dealBanner.t); dealBanner.t = setTimeout(() => b.classList.remove('show'), 4500); b.onclick = () => { b.classList.remove('show'); showTab('feed'); }; }
   const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); const img = e.img || (e.e === 'deal' && evName(e.text) ? cardImg(evName(e.text)) : null); const P = evParse(tx); const when = new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     const lead = img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=ico>${ic || '•'}</div>'">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`;
     if (P) { const st = P.st ? String(P.st).toUpperCase() : ''; const sc = /WON/.test(st) ? 'won' : /LOST/.test(st) ? 'lost' : st ? 'other' : '';
@@ -615,6 +615,7 @@
       const el = $('eaH'); if (p.running && el) { el.hidden = false; el.className = 'eah warn'; el.textContent = '🎮 PS5 routine running' + prog + ' — don\'t start Minty'; } }
     { const full = s.noTab ? 'WEB APP CLOSED' : s.login ? 'LOGGED OUT' : s.statusText || s.status || '—', m = String(full).match(/^([^(]+?)\s*(\(.*)$/);
       // big word on top ("RUNNING"), Minty's counters "(3/19) (7s)" small next to it
+      { const word = m ? m[1] : full, el = $('pillTx'); if (el.dataset.w && el.dataset.w !== word) { el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip'); } el.dataset.w = word; }
       $('pillTx').innerHTML = m ? esc(m[1]) + ` <small class="pt2">${esc(m[2])}</small>` : esc(full); }
     const si = s.signin || (s.login && !s.noTab && s._t ? { step: 'email', webapp: true } : null);
     $('siCard').hidden = !si;
@@ -660,7 +661,7 @@
     silentLabel();
     if (s.dailyCfg && document.activeElement !== $('dsAt')) { $('dsOn').setAttribute('aria-checked', !!s.dailyCfg.on); $('dsAt').value = s.dailyCfg.at || '23:30'; }
     const real = s.coinsReal != null && s.coinsAt && s.coinsAt > Date.now() - 600000;
-    { const cv = real ? s.coinsReal : s.coins; if (typeof cv === 'number') glide($('coinsR'), cv, fmt); else $('coinsR').textContent = fmt(cv); }
+    { const cv = real ? s.coinsReal : s.coins, el = $('coinsR'), was = +el.dataset.gv; if (typeof cv === 'number') { if (isFinite(was) && was !== cv) { const c = cv > was ? 'tickUp' : 'tickDn'; el.classList.remove('tickUp', 'tickDn'); void el.offsetWidth; el.classList.add(c); } glide(el, cv, fmt); } else el.textContent = fmt(cv); }
     $('coinsSub').textContent = real ? 'EA · ' + ago(s.coinsAt) + (s.coins != null && s.coins !== s.coinsReal ? ' · Web App ' + fmt(s.coins) : '') : 'Web App · tap to ask EA';
     document.querySelectorAll('[data-ce]').forEach((b) => b.classList.toggle('on', +b.dataset.ce === (s.coinEvery || 0)));
     const sa = s.sales; if (sa) { const el = $('realP'), was = +el.dataset.gv; if (isFinite(was) && sa.net > was) { const d = sa.net - was, c = document.createElement('span'); c.className = 'gain'; c.textContent = '+' + fmt(d); el.parentNode.style.position = 'relative'; el.parentNode.appendChild(c); setTimeout(() => c.remove(), 2600); el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } glide(el, sa.net, (v) => (v >= 0 ? '+' : '') + fmt(v)); } else $('realP').textContent = '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : '') + ($('realP').classList.contains('pulse') ? ' pulse' : ''); { const y = (() => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); const a0 = d0.getTime() - 86400000, ok = (salesCache || []).filter((x) => x.net != null && x.bought > 0 && x.t >= a0 && x.t < d0.getTime()); return ok.length ? ok.reduce((t, x) => t + x.net, 0) : null; })();
@@ -746,3 +747,10 @@ setTimeout(() => { const sp = document.getElementById('splash'); if (sp) { sp.cl
     const net = Math.floor(sl * 0.95) - b, be = Math.ceil(b / 0.95), pct = b ? (net / b) * 100 : 0;
     out.innerHTML = `<div><b class="${net >= 0 ? 'pos' : 'neg'}">${sl ? (net >= 0 ? '+' : '') + f(net) : '—'}</b><span>profit after tax</span></div><div><b>${b ? f(be) : '—'}</b><span>sell at least</span></div><div><b class="${pct >= 0 ? 'pos' : 'neg'}">${sl && b ? pct.toFixed(1) + '%' : '—'}</b><span>return</span></div>`; };
   ['cBuy', 'cSell'].forEach((id) => { const el = document.getElementById(id); if (!el) return; el.addEventListener('input', () => { const n = nm(el.value); el.value = n ? n.toLocaleString('en-US') : ''; calc(); }); }); }
+
+// sliding pill under the active tab in the bottom bar
+(() => { const nav = document.getElementById('nav'); if (!nav) return; const pill = document.createElement('span'); pill.className = 'navpill'; nav.prepend(pill);
+  const move = (instant) => { const b = nav.querySelector('button.on'); if (!b) return; const r = b.getBoundingClientRect(), n = nav.getBoundingClientRect(); if (instant) pill.style.transition = 'none'; pill.style.width = r.width + 'px'; pill.style.height = r.height + 'px'; pill.style.transform = `translate(${r.left - n.left}px, ${r.top - n.top}px)`; if (instant) { void pill.offsetWidth; pill.style.transition = ''; } };
+  new MutationObserver(() => move(false)).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] }); window.addEventListener('resize', () => move(true)); setTimeout(() => move(true), 300); })();
+// the refresh button spins while it asks the PC
+{ const rb = document.getElementById('refresh'); if (rb) rb.addEventListener('click', () => { rb.classList.remove('spin'); void rb.offsetWidth; rb.classList.add('spin'); }); }
