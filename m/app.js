@@ -579,7 +579,8 @@
   const mLines = (vals) => vals.map((v, i) => `<span class="ml"><span>${MLAB[i]}</span><b>${v}</b></span>`).join('');
   $('profiles').innerHTML = PROFILES.map(([k, n, v]) => `<button class="chip" data-prof="${k}"><span style="flex:1;min-width:0"><span class="n">${n}</span>${mLines(v.split(' · '))}</span><span class="ck"></span></button>`).join('');
   let tab = 'live', seenCount = ls.get('mr.seenT', 0);
-  const showTab = (t) => { tab = t; document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t)); document.querySelectorAll('[data-v]').forEach((v) => (v.hidden = v.dataset.v !== t)); if (t === 'feed') { seenCount = events[0] ? events[0].t : 0; ls.set('mr.seenT', seenCount); } window.scrollTo(0, 0); render(); if (t === 'feed') showFeedSub(); };
+  const TABS = ['live', 'feed', 'bot', 'setup'];
+  const showTab = (t) => { { const from = TABS.indexOf(tab), to = TABS.indexOf(t); document.querySelectorAll('[data-v]').forEach((v) => v.classList.remove('sl-r', 'sl-l')); const v = document.querySelector(`[data-v="${t}"]`); if (v && from >= 0 && to >= 0 && from !== to) v.classList.add(to > from ? 'sl-r' : 'sl-l'); } tab = t; document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t)); document.querySelectorAll('[data-v]').forEach((v) => (v.hidden = v.dataset.v !== t)); if (t === 'feed') { seenCount = events[0] ? events[0].t : 0; ls.set('mr.seenT', seenCount); } window.scrollTo(0, 0); render(); if (t === 'feed') showFeedSub(); };
   showFeedSub(); drawDays();
   const ICON = { warn: '⚠️', deal: '🎯', info: '•' };
   const esc = (t) => String(t ?? '').replace(/[<&"]/g, (c) => (c === '<' ? '&lt;' : c === '&' ? '&amp;' : '&quot;'));
@@ -709,6 +710,7 @@
     { const fq = norm(($('fSearch') || {}).value), list = events.filter((e) => (feedF === 'all' || evKind(e) === feedF) && (!fq || norm(e.text).includes(fq))).slice(0, 80); let last = '', h = '';
       const fold = []; for (const e of list) { const p = fold[fold.length - 1]; if (p && p.e.text === e.text && p.e.t - e.t < 15 * 60000) p.n++; else fold.push({ e, n: 1 }); }
       for (const { e, n } of fold) { const dl = dayLabel(e.t); if (dl !== last) { h += `<div class="dayh">${dl}</div>`; last = dl; } h += n > 1 ? evHtml(e).replace('</time>', `</time><span class="rep">×${n} in a row</span>`) : evHtml(e); }
+      { const top = events[0] ? events[0].t : 0, prevTop = render.feedTop || 0; render.feedTop = top; if (prevTop && top > prevTop) { const nwN = events.filter((e) => e.t > prevTop).length; let i = 0; h = h.replace(/<div class="ev /g, (m0) => (i++ < nwN ? '<div class="ev nw ' : m0)); } }
       $('feed').innerHTML = h || `<div class="empty">${events.length ? 'Nothing of this kind yet.' : 'No events yet. Deals, stops and warnings show up here.'}</div>`;
       for (const b of document.querySelectorAll('#fchips button')) b.classList.toggle('on', b.dataset.f === feedF); }
     $('feedMini').innerHTML = events.length ? events.slice(0, 3).map(evHtml).join('') : '<div class="empty">Nothing yet.</div>';
