@@ -790,3 +790,9 @@ window.mrConfetti = () => { if (matchMedia('(prefers-reduced-motion: reduce)').m
     c.classList.add('flipping'); setTimeout(() => { c.classList.toggle('showback'); c.classList.remove('flipping'); c.classList.add('flipin'); setTimeout(() => c.classList.remove('flipin'), 260); }, 170); }); }
 // a big sale makes it rain coins
 window.mrCoins = () => { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; for (let i = 0; i < 26; i++) { const c = document.createElement('i'); c.className = 'coin'; c.style.left = (Math.random() * 96) + 'vw'; c.style.setProperty('--t', (1.3 + Math.random() * 1.1) + 's'); c.style.setProperty('--r', (Math.random() * 900 - 450) + 'deg'); c.style.animationDelay = (Math.random() * 0.5) + 's'; c.style.width = c.style.height = (14 + Math.random() * 10) + 'px'; document.body.appendChild(c); setTimeout(() => c.remove(), 3300); } };
+
+// colour theme + compact view (kept on this phone)
+{ const R = document.documentElement, get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const mark = () => document.querySelectorAll('#accs [data-acc]').forEach((b) => b.classList.toggle('on', b.dataset.acc === get('mr.acc', 'teal')));
+  document.querySelectorAll('#accs [data-acc]').forEach((b) => b.addEventListener('click', () => { const a = b.dataset.acc; localStorage.setItem('mr.acc', JSON.stringify(a)); if (a === 'teal') delete R.dataset.acc; else R.dataset.acc = a; mark(); }));
+  mark(); const cs = document.getElementById('cmpOn'); if (cs) { cs.setAttribute('aria-checked', get('mr.compact', false)); cs.addEventListener('click', () => { const v = !get('mr.compact', false); localStorage.setItem('mr.compact', JSON.stringify(v)); cs.setAttribute('aria-checked', v); if (v) R.dataset.compact = '1'; else delete R.dataset.compact; }); } }
