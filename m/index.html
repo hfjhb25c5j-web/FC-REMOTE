@@ -350,12 +350,6 @@ nav#nav{background:rgba(12,17,23,.94)!important;-webkit-backdrop-filter:blur(16p
 .gcard.t-holo{background:linear-gradient(160deg,rgba(167,139,250,.14),rgba(94,234,212,.05));border-color:rgba(167,139,250,.45)}
 .gcard.t-holo::after,.gcard.t-elite::after{content:'';position:absolute;inset:0;pointer-events:none;mix-blend-mode:color-dodge;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.4) 46%,rgba(255,200,120,.25) 52%,transparent 68%);background-size:250% 100%;animation:holo 4.2s ease-in-out infinite}
 
-/* v55: ambient light in the status colour, behind everything */
-body::before{content:'';position:fixed;inset:-20vh -20vw auto;height:70vh;pointer-events:none;z-index:0;opacity:.8;transition:background 1.2s ease,opacity 1.2s ease;background:radial-gradient(60% 55% at 50% 0%,rgba(94,234,212,.16),transparent 70%)}
-body[data-st="run"]::before{background:radial-gradient(60% 55% at 50% 0%,rgba(34,197,94,.30),transparent 70%)}
-body[data-st="pause"]::before{background:radial-gradient(60% 55% at 50% 0%,rgba(234,179,8,.28),transparent 70%)}
-body[data-st="bad"]::before{background:radial-gradient(60% 55% at 50% 0%,rgba(239,68,68,.30),transparent 70%)}
-body[data-st="ps5"]::before{background:radial-gradient(60% 55% at 50% 0%,rgba(59,130,246,.32),transparent 70%)}
 /* PS5 card: small screenshot that opens on tap, round progress bar */
 #p5Shot img{width:100%;max-height:150px;object-fit:cover;object-position:center;border-radius:12px;cursor:zoom-in;transition:max-height .35s ease;display:block}
 #p5Shot.open img{max-height:none;object-fit:contain;cursor:zoom-out}
