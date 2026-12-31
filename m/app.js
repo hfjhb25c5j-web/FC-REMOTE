@@ -252,7 +252,7 @@
     const list = rows.filter((r) => dealFilter === 'all' || ST(r.status) === dealFilter);
     $('dealsList').innerHTML = `<div class="dstats"><div><b>${won.length}</b><span>bought</span></div><div><b>${fmt(sum(won, 'buy'))}</b><span>spent</span></div><div><b class="pos">+${fmt(sum(won, 'profit'))}</b><span>potential</span></div></div>
       <div class="segs" style="margin:10px 0 12px">${[['all', 'All ' + rows.length], ['won', 'Won ' + won.length], ['lost', 'Lost ' + rows.filter((r) => ST(r.status) === 'lost').length], ['other', 'Skipped ' + rows.filter((r) => ST(r.status) === 'other').length]].map(([k, l]) => `<button class="seg${k === dealFilter ? ' on' : ''}" data-df="${k}">${l}</button>`).join('')}</div>
-      <div class="dgrid">${list.map((r) => `<div class="dcard ${ST(r.status)}">${r.img ? `<img src="${esc(r.img)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : '<div class="noimg">🃏</div>'}
+      <div class="dgrid">${list.map((r) => `<div class="dcard ${ST(r.status)}${r.profit >= 50000 ? ' t-elite' : r.profit >= 20000 ? ' t-holo' : ''}">${r.img ? `<img src="${esc(r.img)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : '<div class="noimg">🃏</div>'}
         <div class="dn">${esc(r.color || '')} ${esc(r.name)}</div><div class="dp num">${fmt(r.buy)}</div><div class="dpr num ${r.profit > 0 ? 'pos' : ''}">+${fmt(r.profit)}</div><div class="tag ${ST(r.status) === 'won' ? 'ok' : ST(r.status) === 'lost' ? 'bad' : ''}">${esc(r.status)}</div>${r.t ? `<div class="dt">${new Date(r.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>` : ''}</div>`).join('') || '<div class="empty">Nothing here.</div>'}</div>`;
   };
   // ---- Deals Overview popup (same as Minty's: this run's deals) ----
@@ -570,7 +570,8 @@
   const evHtml = (e) => { const [ic, tx] = splitIcon(e.text); const img = e.img || (e.e === 'deal' && evName(e.text) ? cardImg(evName(e.text)) : null); const P = evParse(tx); const when = new Date(e.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     const lead = img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=ico>${ic || '•'}</div>'">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`;
     if (P) { const st = P.st ? String(P.st).toUpperCase() : ''; const sc = /WON/.test(st) ? 'won' : /LOST/.test(st) ? 'lost' : st ? 'other' : '';
-      return `<div class="ev ${e.e || ''} k-${evKind(e)} evc">${lead}<div class="body"><div class="t"><b>${esc(P.title)}</b></div><div class="m">${esc(P.meta)}${sc ? ` <span class="sts ${sc}">${esc(st.length > 22 ? st.slice(0, 22) + '…' : st)}</span>` : ''}</div><time>${when}</time></div>${P.badge ? `<span class="pb ${/^-/.test(P.badge) ? 'neg' : 'pos'}">${esc(P.badge)}</span>` : ''}</div>`; }
+      const pv = P.badge ? +String(P.badge).replace(/[^\d-]/g, '') : 0, tier = pv >= 50000 ? ' t-elite' : pv >= 20000 ? ' t-holo' : '';
+      return `<div class="ev ${e.e || ''} k-${evKind(e)} evc${tier}"><span class="cardw">${lead}</span><div class="body"><div class="t"><b>${esc(P.title)}</b></div><div class="m">${esc(P.meta)}${sc ? ` <span class="sts ${sc}">${esc(st.length > 22 ? st.slice(0, 22) + '…' : st)}</span>` : ''}</div><time>${when}</time></div>${P.badge ? `<span class="pb ${/^-/.test(P.badge) ? 'neg' : 'pos'}">${esc(P.badge)}</span>` : ''}</div>`; }
     return `<div class="ev ${e.e || ''} k-${evKind(e)}">${lead}<div class="body"><div class="t">${esc(tx)}</div><time>${when}</time></div></div>`; };
 
   function render() {
