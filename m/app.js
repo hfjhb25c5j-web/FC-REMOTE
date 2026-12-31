@@ -174,7 +174,7 @@
     const R = runs.slice(-20); if (!R.length) { $('runChart').innerHTML = ''; return; }
     const W = 340, H = 150, P = 24, bw = (W - P) / R.length, maxM = Math.max(60, ...R.map((r) => r.min || 0));
     const bars = R.map((r, i) => { const h = ((r.min || 0) / maxM) * (H - P - 10), x = P + i * bw + 2, y = H - P - h; const bad = ['captcha', 'server', 'self'].includes(r.reason);
-      return `<rect x="${x}" y="${y}" width="${Math.max(3, bw - 4)}" height="${h}" rx="3" fill="${bad ? '#ef5350' : '#00adb5'}"><title>${r.min} min · ${r.sph || '?'}/h · ${r.reason}</title></rect>${r.sph ? `<text x="${x + (bw - 4) / 2}" y="${y - 3}" font-size="8" text-anchor="middle" fill="#9aa8b8">${r.sph}</text>` : ''}`; }).join('');
+      return `<rect class="gb" style="animation-delay:${(i * 0.03).toFixed(2)}s" x="${x}" y="${y}" width="${Math.max(3, bw - 4)}" height="${h}" rx="3" fill="${bad ? '#ef5350' : '#00adb5'}"><title>${r.min} min · ${r.sph || '?'}/h · ${r.reason}</title></rect>${r.sph ? `<text x="${x + (bw - 4) / 2}" y="${y - 3}" font-size="8" text-anchor="middle" fill="#9aa8b8">${r.sph}</text>` : ''}`; }).join('');
     const y45 = H - P - (45 / maxM) * (H - P - 10);
     $('runChart').innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}"><line x1="${P}" x2="${W}" y1="${y45}" y2="${y45}" stroke="#f5c84c" stroke-dasharray="4 3"/><text x="0" y="${y45 + 3}" font-size="9" fill="#f5c84c">45m</text>${bars}<text x="${P}" y="${H - 6}" font-size="9" fill="#9aa8b8">Last ${R.length} runs · bar = minutes, number = searches/h · red = stopped by CAPTCHA/error</text></svg>`;
   }
@@ -364,7 +364,7 @@
     let svg = '';
     days.forEach((d, i) => { const h = Math.max(d.v ? 3 : 0, (Math.abs(d.v) / hi) * (mid - 8)), x = i * bw + bw * 0.18, w = bw * 0.64, y = d.v >= 0 ? mid - h : mid;
       const today = i === dayN - 1, col = d.v > 0 ? (today ? 'url(#dg)' : '#3ee07f') : d.v < 0 ? '#ef4444' : 'rgba(255,255,255,.08)';
-      svg += `<rect x="${x.toFixed(1)}" y="${(d.v ? y : mid - 1.5).toFixed(1)}" width="${w.toFixed(1)}" height="${(d.v ? h : 3).toFixed(1)}" rx="3" fill="${col}"/>`;
+      svg += `<rect class="gb${d.v < 0 ? ' dn' : ''}" style="animation-delay:${(i * 0.035).toFixed(2)}s" x="${x.toFixed(1)}" y="${(d.v ? y : mid - 1.5).toFixed(1)}" width="${w.toFixed(1)}" height="${(d.v ? h : 3).toFixed(1)}" rx="3" fill="${col}"/>`;
       if (dayN <= 14 || i % 5 === 0 || today) svg += `<text x="${(x + w / 2).toFixed(1)}" y="${H - 2}" text-anchor="middle" font-size="8" fill="rgba(255,255,255,${today ? '.8' : '.4'})">${today ? 'today' : new Date(d.t).toLocaleDateString([], { day: 'numeric', month: 'numeric' })}</text>`; });
     svg = `<defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#3ee07f"/></linearGradient></defs><line x1="0" x2="300" y1="${mid}" y2="${mid}" stroke="rgba(255,255,255,.12)" stroke-width=".6"/>` + svg;
     const tot = days.reduce((a, d) => a + d.v, 0), act = days.filter((d) => d.n), best = days.reduce((b, d) => (d.v > b.v ? d : b), days[0]);
@@ -536,7 +536,7 @@
     for (let h = 0; h <= 23; h++) {
       const v = per[h], bh = Math.max(v ? 2 : 0, (Math.abs(v) / hi) * 15), x = h * W + 1.5, w = W - 3;
       const y = v >= 0 ? mid - bh : mid; const col = v > 0 ? '#3ee07f' : v < 0 ? '#ef4444' : 'rgba(255,255,255,.08)';
-      svg += `<rect x="${x.toFixed(1)}" y="${(v ? y : mid - 1).toFixed(1)}" width="${w.toFixed(1)}" height="${(v ? bh : 2).toFixed(1)}" rx="1.5" fill="${col}" opacity="${h > nowH ? .25 : 1}"/>`;
+      svg += `<rect class="gb${v < 0 ? ' dn' : ''}" style="animation-delay:${(h * 0.02).toFixed(2)}s" x="${x.toFixed(1)}" y="${(v ? y : mid - 1).toFixed(1)}" width="${w.toFixed(1)}" height="${(v ? bh : 2).toFixed(1)}" rx="1.5" fill="${col}" opacity="${h > nowH ? .25 : 1}"/>`;
     }
     svg += `<line x1="0" x2="300" y1="${mid}" y2="${mid}" stroke="rgba(255,255,255,.12)" stroke-width=".5"/>`;
     [0, 6, 12, 18].forEach((h) => { svg += `<text x="${(h * W + 1).toFixed(1)}" y="33" font-size="6" fill="rgba(255,255,255,.4)">${String(h).padStart(2, '0')}</text>`; });
@@ -687,7 +687,8 @@
     const td = s.todayDelta; $('todayDelta').textContent = td == null ? '—' : (td >= 0 ? '+' : '') + fmt(td); $('todayDelta').className = 'num ' + (td > 0 ? 'pos' : td < 0 ? 'neg' : '');
     const c = s.cycle || {}; $('cyc').textContent = c.on ? (s.cycDone || 0) + '/' + c.max : 'Off';
     if (!cycDirty && s.cycle) { $('cycOn').setAttribute('aria-checked', !!c.on); if (document.activeElement.tagName !== 'INPUT') { $('cRun').value = c.runMin; $('cRest').value = c.restMin; $('cMax').value = c.max; } }
-    if (s.restUntil && !s.running && !s.paused && s.restUntil > Date.now() - 60000) { $('pillTx').textContent = 'RESTING · restart ' + new Date(s.restUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); $('hero').className = 'mp st rest'; }
+    if (s.restUntil && !s.running && !s.paused && s.restUntil > Date.now() - 60000) { $('pillTx').textContent = 'RESTING · restart ' + new Date(s.restUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); $('hero').className = 'mp st hero rest';
+      { const ring = $('ring'), tot = ((s.cycle && s.cycle.restMin) || 15) * 60000, left = Math.max(0, s.restUntil - Date.now()); ring.hidden = false; $('ringV').style.strokeDashoffset = String(213.6 * (1 - Math.max(0.02, Math.min(1, left / tot)))); $('ringT').textContent = Math.ceil(left / 60000); $('ringS').textContent = 'min rest'; } }
     $('range').textContent = s.range ? fmt(s.range[0]) + ' – ' + fmt(s.range[1]) : '—';
     const pk = s.profile && s.profile.key;
     $('profile').textContent = s.profile && s.profile.preset ? s.profile.preset : pk ? PROFILES.find((p) => p[0] === pk)[1] : s.profile && s.profile.wait ? s.profile.wait + ' · ' + s.profile.cycle + ' · ' + s.profile.pause : '—';
@@ -756,3 +757,9 @@ setTimeout(() => { const sp = document.getElementById('splash'); if (sp) { sp.cl
   new MutationObserver(() => move(false)).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] }); window.addEventListener('resize', () => move(true)); setTimeout(() => move(true), 300); })();
 // the refresh button spins while it asks the PC
 { const rb = document.getElementById('refresh'); if (rb) rb.addEventListener('click', () => { rb.classList.remove('spin'); void rb.offsetWidth; rb.classList.add('spin'); }); }
+
+// a soft light follows the finger on the wallet tiles
+document.querySelectorAll('.wallet .mp').forEach((t) => { const g = document.createElement('span'); g.className = 'tglow'; t.appendChild(g);
+  const at = (e) => { const r = t.getBoundingClientRect(); t.style.setProperty('--mx', (e.clientX - r.left) + 'px'); t.style.setProperty('--my', (e.clientY - r.top) + 'px'); };
+  t.addEventListener('pointerdown', (e) => { at(e); t.classList.add('lit'); }); t.addEventListener('pointermove', at, { passive: true });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((k) => t.addEventListener(k, () => t.classList.remove('lit'))); });
