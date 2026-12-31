@@ -578,6 +578,7 @@
     return `<div class="ev ${e.e || ''} k-${evKind(e)}">${lead}<div class="body"><div class="t">${esc(tx)}</div><time>${when}</time></div></div>`; };
 
   function render() {
+    { const sp = document.getElementById('splash'); if (sp && !sp.dataset.gone) { sp.dataset.gone = 1; setTimeout(() => sp.classList.add('out'), 350); setTimeout(() => sp.remove(), 900); } }
     const s = st || {};
     const age = s._t ? Date.now() - s._t : Infinity;
     const pill = $('pill'), kind = s.login || s.noTab ? 'out' : s.running ? 'run' : s.paused ? 'pause' : '';
@@ -627,15 +628,15 @@
     $('runMin').className = 'num' + (s.runMin >= 45 ? ' hot' : '');
     const pct = s.runMin != null ? Math.min(100, (s.runMin / 60) * 100) : 0;
     $('runBar').style.width = pct + '%'; $('runBar').style.background = s.runMin >= 45 ? 'var(--warn)' : 'var(--ac)';
-    for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) $(k).textContent = fmt(s[k]);
+    for (const k of ['coins', 'searches', 'deals', 'profit', 'daily']) { const v = s[k]; if (typeof v === 'number') glide($(k), v, fmt); else $(k).textContent = fmt(v); }   // numbers roll to the new value
     silentLabel();
     if (s.dailyCfg && document.activeElement !== $('dsAt')) { $('dsOn').setAttribute('aria-checked', !!s.dailyCfg.on); $('dsAt').value = s.dailyCfg.at || '23:30'; }
     const real = s.coinsReal != null && s.coinsAt && s.coinsAt > Date.now() - 600000;
-    $('coinsR').textContent = real ? fmt(s.coinsReal) : fmt(s.coins);
+    { const cv = real ? s.coinsReal : s.coins; if (typeof cv === 'number') glide($('coinsR'), cv, fmt); else $('coinsR').textContent = fmt(cv); }
     $('coinsSub').textContent = real ? 'EA · ' + ago(s.coinsAt) + (s.coins != null && s.coins !== s.coinsReal ? ' · Web App ' + fmt(s.coins) : '') : 'Web App · tap to ask EA';
     document.querySelectorAll('[data-ce]').forEach((b) => b.classList.toggle('on', +b.dataset.ce === (s.coinEvery || 0)));
     const sa = s.sales; if (sa) { const el = $('realP'), was = +el.dataset.gv; if (isFinite(was) && sa.net > was) { const d = sa.net - was, c = document.createElement('span'); c.className = 'gain'; c.textContent = '+' + fmt(d); el.parentNode.style.position = 'relative'; el.parentNode.appendChild(c); setTimeout(() => c.remove(), 2600); el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } glide(el, sa.net, (v) => (v >= 0 ? '+' : '') + fmt(v)); } else $('realP').textContent = '—'; $('realP').className = 'num ' + (sa && sa.net < 0 ? 'neg' : '') + ($('realP').classList.contains('pulse') ? ' pulse' : ''); $('realSub').textContent = sa ? sa.n + ' sold today' + (sa.unknown ? ' · ' + sa.unknown + ' not counted' : '') : '';
-    $('listedN').textContent = s.listed != null ? s.listed : '—'; $('listedV').textContent = s.listedValue ? fmt(s.listedValue) + ' total' : '';
+    $('listedN').textContent = s.listed != null ? s.listed : '—'; if (s.listedValue) glide($('listedV'), s.listedValue, (v) => fmt(v) + ' total'); else $('listedV').textContent = '';
     drawWp();
     if (s.push) { $('pushOn').setAttribute('aria-checked', !!s.push.on); $('pushTopic').value = s.push.topic || ''; }
     document.body.classList.toggle('stale', !!(s._t && Date.now() - s._t > 120000));
@@ -703,3 +704,5 @@
   mark(); setTimeout(mark, 1500); document.addEventListener('click', (e) => { if (e.target.closest('[data-tab],.grp summary')) setTimeout(mark, 300); }); })();
 
 { const ps = document.getElementById('p5Shot'); if (ps) ps.addEventListener('click', (e) => { if (e.target.tagName === 'IMG') ps.classList.toggle('open'); }); }
+// never leave the splash up (pairing screen, offline start): it goes after 2.5 s at the latest
+setTimeout(() => { const sp = document.getElementById('splash'); if (sp) { sp.classList.add('out'); setTimeout(() => sp.remove(), 600); } }, 2500);
