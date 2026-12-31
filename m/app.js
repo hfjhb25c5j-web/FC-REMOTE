@@ -669,6 +669,8 @@
     if (s.presets) { const o = '<option value="">Preset to delete…</option>' + s.presets.map((n) => `<option>${esc(n)}</option>`).join(''); if ($('psDel').dataset.h !== o) { $('psDel').innerHTML = o; $('psDel').dataset.h = o; } }
     if (!flEdit) drawFilters(s.filters); else $('flSave').hidden = false;
     if (s.sched && !schDirty && document.activeElement.tagName !== 'INPUT') { $('schOn').setAttribute('aria-checked', !!s.sched.on); $('schStart').value = s.sched.start || ''; $('schStop').value = s.sched.stop || ''; }
+    { const g = s.goals || {}, box = $('goalBox'), live = !!(s.running || s.paused); const useP = g.profit > 0, tgt = useP ? g.profit : g.deals, cur = useP ? (s.profit || 0) : (s.deals || 0);
+      box.hidden = !(live && tgt > 0); if (!box.hidden) { const pc = Math.max(0, Math.min(100, Math.round((cur / tgt) * 100))); $('goalTx').textContent = '🎯 Goal: ' + (useP ? fmt(cur) + ' / ' + fmt(tgt) + ' profit' : cur + ' / ' + tgt + ' deals'); $('goalPct').textContent = pc + '%'; $('goalBar').style.width = pc + '%'; box.classList.toggle('done', pc >= 100); } }
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
     if (tdd && tdd.won) $('todayBox').innerHTML = `<span><b>${tdd.won}</b><i>bought today</i></span><span><b>${fmt(tdd.spent)}</b><i>spent</i></span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b><i>potential</i></span>`;
@@ -731,3 +733,11 @@
 { const ps = document.getElementById('p5Shot'); if (ps) ps.addEventListener('click', (e) => { if (e.target.tagName === 'IMG') ps.classList.toggle('open'); }); }
 // never leave the splash up (pairing screen, offline start): it goes after 2.5 s at the latest
 setTimeout(() => { const sp = document.getElementById('splash'); if (sp) { sp.classList.add('out'); setTimeout(() => sp.remove(), 600); } }, 2500);
+
+// EA tax calculator: EA keeps 5% of the sale price
+{ const nm = (v) => +String(v || '').replace(/[^\d]/g, '') || 0, f = (n) => Math.round(n).toLocaleString('en-US');
+  const calc = () => { const b = nm(document.getElementById('cBuy').value), sl = nm(document.getElementById('cSell').value), out = document.getElementById('cOut');
+    if (!b && !sl) { out.innerHTML = '<span class="small">Type the prices — EA keeps 5% of every sale.</span>'; return; }
+    const net = Math.floor(sl * 0.95) - b, be = Math.ceil(b / 0.95), pct = b ? (net / b) * 100 : 0;
+    out.innerHTML = `<div><b class="${net >= 0 ? 'pos' : 'neg'}">${sl ? (net >= 0 ? '+' : '') + f(net) : '—'}</b><span>profit after tax</span></div><div><b>${b ? f(be) : '—'}</b><span>sell at least</span></div><div><b class="${pct >= 0 ? 'pos' : 'neg'}">${sl && b ? pct.toFixed(1) + '%' : '—'}</b><span>return</span></div>`; };
+  ['cBuy', 'cSell'].forEach((id) => { const el = document.getElementById(id); if (!el) return; el.addEventListener('input', () => { const n = nm(el.value); el.value = n ? n.toLocaleString('en-US') : ''; calc(); }); }); }
