@@ -39,7 +39,7 @@
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
     } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) { toast(m.d.text); if (/^🔑 PC got it|^⚠️|^🔐 Sent to EA/.test(m.d.text) && typeof siPending !== 'undefined') { siPending = 0; if ($('siTx')) $('siTx').textContent = m.d.text; } } if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) { drawDeals(m.d.deals); drawDov(); }
         if (m.d.report) drawReport(m.d.report);
-        if (m.d.ps5) drawP5(m.d.ps5); if (m.d.more) onMore(m.d.more); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
+        if (m.d.ps5) drawP5(m.d.ps5); if (m.d.more) onMore(m.d.more); if (m.d.days) ls.set('mr.days', m.d.days); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
     else if (m.k === 'schema') { if (!schema || m.t >= schema.t) { schema = { t: m.t, fields: m.d.fields || [] }; ls.set('mr.schema', schema); drawSettings(); } }
     else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
   };
@@ -359,7 +359,9 @@
     if (!ok.length) { box.innerHTML = '<div class="small">Sales are read from the Transfer list. <button class="link" id="dayLoad">Load them</button></div>'; $('dayLoad').onclick = () => $('pileBtn').click(); return; }
     const d0 = new Date(); d0.setHours(0, 0, 0, 0); const days = [];
     for (let i = dayN - 1; i >= 0; i--) { const s0 = d0.getTime() - i * 86400000; days.push({ t: s0, v: 0, n: 0 }); }
-    for (const x of ok) { const i = Math.floor((x.t - (d0.getTime() - (dayN - 1) * 86400000)) / 86400000); if (i >= 0 && i < dayN) { days[i].v += x.net; days[i].n++; } }
+    const DT = ls.get('mr.days'); const dk = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    if (DT && Object.keys(DT).length) { for (const d of days) { const e = DT[dk(d.t)]; if (e) { d.v = e.v; d.n = e.n; } } }
+    else for (const x of ok) { const i = Math.floor((x.t - (d0.getTime() - (dayN - 1) * 86400000)) / 86400000); if (i >= 0 && i < dayN) { days[i].v += x.net; days[i].n++; } }
     const hi = Math.max(1, ...days.map((d) => Math.abs(d.v))), W = 300, H = 110, bw = W / dayN, mid = days.some((d) => d.v < 0) ? H * 0.72 : H - 14;
     let svg = '';
     days.forEach((d, i) => { const h = Math.max(d.v ? 3 : 0, (Math.abs(d.v) / hi) * (mid - 8)), x = i * bw + bw * 0.18, w = bw * 0.64, y = d.v >= 0 ? mid - h : mid;
@@ -369,7 +371,7 @@
     svg = `<defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#3ee07f"/></linearGradient></defs><line x1="0" x2="300" y1="${mid}" y2="${mid}" stroke="rgba(255,255,255,.12)" stroke-width=".6"/>` + svg;
     const tot = days.reduce((a, d) => a + d.v, 0), act = days.filter((d) => d.n), best = days.reduce((b, d) => (d.v > b.v ? d : b), days[0]);
     const f = (n) => (n >= 0 ? '+' : '') + fmt(Math.round(n));
-    const oldest = ok.reduce((m, x) => Math.min(m, x.t), Infinity), partial = oldest > d0.getTime() - (dayN - 1) * 86400000;
+    const DTk = DT ? Object.keys(DT).sort() : [], oldest = DTk.length ? new Date(DTk[0] + 'T00:00:00').getTime() : ok.reduce((m, x) => Math.min(m, x.t), Infinity), partial = oldest > d0.getTime() - (dayN - 1) * 86400000;
     box.innerHTML = `<svg viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}</svg>
       <div class="dstat3"><div><b class="${tot >= 0 ? 'pos' : 'neg'}">${f(tot)}</b><span>${dayN} days</span></div><div><b>${act.length ? f(tot / act.length) : '—'}</b><span>per active day</span></div><div><b class="pos">${best.v > 0 ? f(best.v) : '—'}</b><span>${best.v > 0 ? 'best · ' + new Date(best.t).toLocaleDateString([], { weekday: 'short' }) : 'best day'}</span></div></div>
       ${partial ? '<div class="small" style="margin-top:8px">The history starts ' + new Date(oldest).toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' — older days are not recorded yet.</div>' : ''}`;
@@ -380,16 +382,18 @@
     const box = $('recBox'); if (!box) return;
     const ok = (salesCache || []).filter((x) => x.net != null && x.bought > 0 && x.t); let R = ls.get('mr.records') || {}; const was = JSON.stringify(R), fresh = [];
     const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
-    const days = {}; for (const x of ok) { const k = dayKey(x.t); days[k] = days[k] || { v: 0, n: 0, t: x.t }; days[k].v += x.net; days[k].n++; }
+    const days = {}; const DT = ls.get('mr.days');
+    if (DT && Object.keys(DT).length) { for (const k in DT) { const t = new Date(k + 'T12:00:00').getTime(); days[dayKey(t)] = { v: DT[k].v, n: DT[k].n, t }; } }
+    else for (const x of ok) { const k = dayKey(x.t); days[k] = days[k] || { v: 0, n: 0, t: x.t }; days[k].v += x.net; days[k].n++; }
     const upd = (key, val, meta) => { if (val > 0 && (!R[key] || val > R[key].v)) { if (R[key]) fresh.push(key); R[key] = Object.assign({ v: val }, meta); } };
     for (const k in days) upd('day', days[k].v, { t: days[k].t, n: days[k].n });
     for (const x of ok) upd('deal', x.net, { t: x.t, name: x.name + (x.rating ? ' (' + x.rating + ')' : '') });
-    const wk = {}; for (const x of ok) { const d = new Date(x.t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = d.getTime(); wk[k] = (wk[k] || 0) + x.net; }
+    const wk = {}; for (const k0 in days) { const x = days[k0], d = new Date(x.t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = d.getTime(); wk[k] = (wk[k] || 0) + x.v; }
     for (const k in wk) upd('week', wk[k], { t: +k });
     // streak: days in a row ending today (or yesterday) with a positive day
     let st = 0; const d0 = new Date(); d0.setHours(0, 0, 0, 0); for (let i = 0; i < 60; i++) { const k = dayKey(d0.getTime() - i * 86400000), v = days[k]; if (v && v.v > 0) st++; else if (i === 0) continue; else break; }
     upd('streak', st, { t: Date.now() });
-    if (!Object.keys(R).length) { box.innerHTML = '<div class="small">Load the Transfer list once to start counting records.</div>'; return; }
+    if (!Object.keys(R).length && !Object.keys(days).length) { box.innerHTML = '<div class="small">Load the Transfer list once to start counting records.</div>'; return; }
     if (JSON.stringify(R) !== was) ls.set('mr.records', R);
     const f = (n) => '+' + fmt(Math.round(n)), dt = (t) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
     const card = (k, label, val, sub, gold) => `<div class="rec${gold ? ' gold' : ''}${fresh.includes(k) ? ' new' : ''}"><span>${label}</span><b class="${k === 'streak' ? '' : 'pos'}">${val}</b><i>${sub}</i></div>`;
@@ -600,6 +604,7 @@
   $('dsOn').onclick = () => { const on = $('dsOn').getAttribute('aria-checked') !== 'true'; $('dsOn').setAttribute('aria-checked', on); send('daily', { on, at: $('dsAt').value }); };
   $('dsSave').onclick = () => send('daily', { on: $('dsOn').getAttribute('aria-checked') === 'true', at: $('dsAt').value });
   $('dsNow').onclick = () => send('daily', { now: true });
+  $('wkNow').onclick = () => send('daily', { week: true });
   $('tailBtn').onclick = () => { $('tail').textContent = 'Waiting for the PC…'; send('tail', null, true); };
   const MLAB = ['Wait Time Between Each Search', 'How Many Searches For Each Cycle', 'Pause Time Between Each Cycle'];
   const mLines = (vals) => vals.map((v, i) => `<span class="ml"><span>${MLAB[i]}</span><b>${v}</b></span>`).join('');
