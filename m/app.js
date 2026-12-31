@@ -602,18 +602,18 @@
       // flash a tile green when its number goes up
       const prev = render.prev || {}; const bump = (id, v) => { if (v != null && prev[id] != null && v > prev[id]) { const t = $(id).closest('.mp, section'); if (!t) return; t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); } prev[id] = v; };
       // run-progress ring: elapsed vs (elapsed + time left on the bot's Duration)
-      { const ring = $('ring'); ring.hidden = !live; if (live) { const m = s.runMin || 0, cd = String(s.countdown || '').match(/(\d+):(\d+):(\d+)/), left = cd ? (+cd[1]) * 60 + (+cd[2]) : null; const f = left != null && m + left > 0 ? m / (m + left) : Math.min(1, m / 60); $('ringV').style.strokeDashoffset = String(213.6 * (1 - Math.max(0.02, Math.min(1, f)))); $('ringT').textContent = m; $('ringS').textContent = left != null ? '/ ' + (m + left) + 'm' : 'min'; } }
+      { const ring = $('ring'); ring.hidden = !live; if (live) { const m = s.runMin || 0, cd = String(s.countdown || '').match(/(\d+):(\d+):(\d+)/), left = cd ? (+cd[1]) * 60 + (+cd[2]) : null; const f = left != null && m + left > 0 ? m / (m + left) : Math.min(1, m / 60); $('ringV').style.strokeDashoffset = String(213.6 * (1 - Math.max(0.02, Math.min(1, f)))); $('ringT').textContent = m; $('ringS').textContent = left != null ? 'of ' + (m + left >= 90 ? (Math.round((m + left) / 30) / 2) + 'h' : (m + left) + 'm') : 'min'; } }
       // total worth = coins + what's on the transfer list
       { const c = s.coinsReal || s.coins; if (c != null) glide($('worth'), c + (s.listedValue || 0), fmt); else $('worth').textContent = '—'; }
       drawSpark(s.spark || []); drawHours(s.spark || []);
       bump('profit', s.profit); bump('deals', s.deals); bump('daily', s.daily); bump('realP', s.sales && s.sales.net); render.prev = prev; }
     $('pgBox').className = 'mp pg runonly' + (/success|reached|found|ok|done/i.test(s.page1hCls || '') || /reached|found|✓|✔/i.test(s.page1h || '') ? ' ok' : '');
     const stale = s._t && Date.now() - s._t > 150000;
-    { const e = s.ea, el = $('eaH'); if (s.ps5 && s.ps5.running) { /* the PS5 line set above stays */ } else if (!e) el.hidden = true; else { el.hidden = false; const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); const n = Object.values(e.codes || {}).reduce((a, x) => a + x, 0);
+    { const e = s.ea, el = $('eaH'); if (s.ps5 && s.ps5.running) { /* the PS5 line set above stays */ } else if (!e) el.hidden = true; else { el.hidden = false; const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); const n = Object.values(e.codes || {}).reduce((a, x) => a + x, 0);
       if (e.state === 'limit') { el.className = 'eah bad'; el.textContent = '🧊 EA limit (soft ban) · ' + (e.last ? e.last.st : '') + ' since ' + hm(e.since); }
       else if (e.state === 'captcha') { el.className = 'eah bad'; el.textContent = '🧩 EA wants a CAPTCHA · since ' + hm(e.since); }
       else if (e.state === 'session') { el.className = 'eah warn'; el.textContent = '🔑 EA session expired · ' + hm(e.since); }
-      else if (e.lastSearchOk) { el.className = 'eah ' + (n ? 'warn' : 'good'); el.textContent = '✅ EA OK · last good search ' + hm(e.lastSearchOk) + (n ? ' · ' + Object.entries(e.codes).map(([c, k]) => c + '×' + k).join(' ') + ' in 30 min' : ''); }
+      else if (e.lastSearchOk) { el.className = 'eah ' + (n ? 'warn' : 'good'); el.textContent = '✅ EA OK · searched ' + hm(e.lastSearchOk) + (n ? ' · ' + Object.entries(e.codes).map(([c, k]) => c + '×' + k).join(' ') + ' in 30 min' : ''); }
       else { el.className = 'eah'; el.textContent = '⚪ EA: no searches yet — checked while the bot runs'; } } }
     $('seen').textContent = s._t ? (stale ? '⚠️ PC not answering since ' + new Date(s._t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' — Chrome closed or PC asleep. The watchdog restarts Chrome within ~2 min.' : ago(s._t)) : '';
     $('runMin').textContent = s.runMin != null ? s.runMin + ' min' : '—';
@@ -638,7 +638,7 @@
     if (s.sched && !schDirty && document.activeElement.tagName !== 'INPUT') { $('schOn').setAttribute('aria-checked', !!s.sched.on); $('schStart').value = s.sched.start || ''; $('schStop').value = s.sched.stop || ''; }
     if (s.goals && !gDirty && document.activeElement.tagName !== 'INPUT') { $('gDeals').value = s.goals.deals || 0; $('gProfit').value = s.goals.profit ? fmt(s.goals.profit) : 0; }
     const tdd = s.todayDeals; $('todayBox').hidden = !tdd || !tdd.won;
-    if (tdd && tdd.won) $('todayBox').innerHTML = `<span>Today <b>${tdd.won}</b> bought</span><span><b>${fmt(tdd.spent)}</b> spent</span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b> potential</span>`;
+    if (tdd && tdd.won) $('todayBox').innerHTML = `<span><b>${tdd.won}</b><i>bought today</i></span><span><b>${fmt(tdd.spent)}</b><i>spent</i></span><span class="pos"><b class="pos">+${fmt(tdd.potential)}</b><i>potential</i></span>`;
     $('vers').textContent = 'App v44 · PC extension ' + (s.ext || '(updates on its next report)');
     $('page1h').textContent = s.page1h || '—'; $('countdown').textContent = s.countdown || '—';
     $('sph').textContent = s.sph ? s.sph : '—'; $('sph').className = 'num' + (s.sph > 300 ? ' hot' : ''); $('sphW').hidden = !s.sph;
@@ -666,7 +666,8 @@
     const off = !s._t ? 'No word from the PC yet. Tap ↻ and wait up to 30 s — Chrome must be open on the PC.' : age > 600000 ? 'Last update ' + ago(s._t) + '. Tap ↻ — if nothing comes, the PC may be asleep or the Web App tab closed.' : '';
     $('offline').hidden = !off; $('offTxt').textContent = off;
     { const list = events.filter((e) => feedF === 'all' || evKind(e) === feedF).slice(0, 80); let last = '', h = '';
-      for (const e of list) { const dl = dayLabel(e.t); if (dl !== last) { h += `<div class="dayh">${dl}</div>`; last = dl; } h += evHtml(e); }
+      const fold = []; for (const e of list) { const p = fold[fold.length - 1]; if (p && p.e.text === e.text && p.e.t - e.t < 15 * 60000) p.n++; else fold.push({ e, n: 1 }); }
+      for (const { e, n } of fold) { const dl = dayLabel(e.t); if (dl !== last) { h += `<div class="dayh">${dl}</div>`; last = dl; } h += n > 1 ? evHtml(e).replace('</time>', `</time><span class="rep">×${n} in a row</span>`) : evHtml(e); }
       $('feed').innerHTML = h || `<div class="empty">${events.length ? 'Nothing of this kind yet.' : 'No events yet. Deals, stops and warnings show up here.'}</div>`;
       for (const b of document.querySelectorAll('#fchips button')) b.classList.toggle('on', b.dataset.f === feedF); }
     $('feedMini').innerHTML = events.length ? events.slice(0, 3).map(evHtml).join('') : '<div class="empty">Nothing yet.</div>';
@@ -683,3 +684,7 @@
   const s0 = secretFrom(location.hash) || ls.get('mr.secret', null), d0 = dbFrom(location.hash) || ls.get('mr.db', null);
   if (s0 && d0) pair(s0, d0); else { $('pair').hidden = false; conn('', 'Not paired'); }
 }
+// scrolling tab strips: fade the right edge only while there is more to see
+(() => { const upd = (el) => el.classList.toggle('atend', el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+  document.querySelectorAll('.segs').forEach((el) => { el.addEventListener('scroll', () => upd(el), { passive: true }); upd(el); });
+  window.addEventListener('resize', () => document.querySelectorAll('.segs').forEach(upd)); setTimeout(() => document.querySelectorAll('.segs').forEach(upd), 800); })();
