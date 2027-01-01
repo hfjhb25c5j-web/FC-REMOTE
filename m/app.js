@@ -39,7 +39,7 @@
       if (!events.some((e) => e.t === m.t)) { events.unshift({ t: m.t, e: m.d.e, text: m.d.text, img: m.d.img || null }); events = events.sort((x, y) => y.t - x.t).slice(0, 120); ls.set('mr.events', events); }
     } else if (m.k === 'ack' && Date.now() - m.t < 120000) { if (m.d.text) { toast(m.d.text); if (/^🔑 PC got it|^⚠️|^🔐 Sent to EA/.test(m.d.text) && typeof siPending !== 'undefined') { siPending = 0; if ($('siTx')) $('siTx').textContent = m.d.text; } } if (m.d.tail) $('tail').textContent = m.d.tail.join('\n') || '(empty)'; if (m.d.runs) drawRuns(m.d.runs); if (m.d.deals) { drawDeals(m.d.deals); drawDov(); }
         if (m.d.report) drawReport(m.d.report);
-        if (m.d.ps5) drawP5(m.d.ps5); if (m.d.more) onMore(m.d.more); if (m.d.days) ls.set('mr.days', m.d.days); if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
+        if (m.d.ps5) drawP5(m.d.ps5); if (m.d.more) onMore(m.d.more); if (m.d.days) { ls.set('mr.days', m.d.days); window.mrSpark && window.mrSpark(); } if (m.d.pile) drawPile(m.d.pile, m.d.sales || []); if (m.d.fresh) { $('fresh').style.display = ''; $('fresh').textContent = m.d.fresh.text.join('\n'); } }
     else if (m.k === 'schema') { if (!schema || m.t >= schema.t) { schema = { t: m.t, fields: m.d.fields || [] }; ls.set('mr.schema', schema); drawSettings(); } }
     else if (m.k === 'shot') { if (!shot || m.t >= shot.t) { shot = { t: m.t, img: m.d.img }; drawShot(); } }
   };
@@ -178,7 +178,8 @@
     const y45 = H - P - (45 / maxM) * (H - P - 10);
     $('runChart').innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}"><line x1="${P}" x2="${W}" y1="${y45}" y2="${y45}" stroke="#f5c84c" stroke-dasharray="4 3"/><text x="0" y="${y45 + 3}" font-size="9" fill="#f5c84c">45m</text>${bars}<text x="${P}" y="${H - 6}" font-size="9" fill="#9aa8b8">Last ${R.length} runs · bar = minutes, number = searches/h · red = stopped by CAPTCHA/error</text></svg>`;
   }
-  $('runsBtn').onclick = () => { $('runs').innerHTML = '<div class="empty">Loading…</div>'; send('runs', null, true); };
+  const skel = (n) => '<div class="skl">' + '<div class="skr"><i></i><b></b></div>'.repeat(n) + '</div>';
+  $('runsBtn').onclick = () => { $('runs').innerHTML = skel(4); send('runs', null, true); };
   $('cycOn').onclick = () => { const on = $('cycOn').getAttribute('aria-checked') !== 'true'; $('cycOn').setAttribute('aria-checked', on); cycDirty = true; };
   let cycDirty = false;
   ['cRun', 'cRest', 'cMax'].forEach((id) => ($(id).oninput = () => (cycDirty = true)));
@@ -269,7 +270,7 @@
   $('dovX').onclick = () => ($('dov').hidden = true);
   $('dov').addEventListener('click', (e) => { if (e.target.id === 'dov') $('dov').hidden = true; });
   $('dealsList').addEventListener('click', (e) => { const b = e.target.closest('[data-df]'); if (b) { dealFilter = b.dataset.df; drawDeals(); } });
-  $('dealsBtn').onclick = () => { $('dealsBtn').textContent = 'Reading…'; send('deals', null, true); setTimeout(() => ($('dealsBtn').textContent = '↻ Load'), 8000); };
+  $('dealsBtn').onclick = () => { $('dealsBtn').textContent = 'Reading…'; if (!$('dealsList').querySelector('.dcard')) $('dealsList').innerHTML = `<div class="dgrid">${'<div class="dcard sk"></div>'.repeat(6)}</div>`; send('deals', null, true); setTimeout(() => ($('dealsBtn').textContent = '↻ Load'), 8000); };
   $('freshBtn').onclick = () => { $('fresh').style.display = ''; $('fresh').textContent = 'Reading…'; send('fresh', null, true); };
   $('silentBtn').onclick = () => { const on = !(st && st.silent); send('silent', { on }); };
   function silentLabel() { $('silentBtn').textContent = st && st.silent ? '🔊 Silent Mode: ON' : '🔇 Silent Mode: off'; }
@@ -634,7 +635,7 @@
     const lead = img ? `<img class="thumb" src="${esc(img)}" loading="lazy" alt="" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=ico>${ic || '•'}</div>'">` : `<div class="ico">${ic || ICON[e.e] || '•'}</div>`;
     if (P) { const st = P.st ? String(P.st).toUpperCase() : ''; const sc = /WON/.test(st) ? 'won' : /LOST/.test(st) ? 'lost' : st ? 'other' : '';
       const pv = P.badge ? +String(P.badge).replace(/[^\d-]/g, '') : 0, tier = pv >= 50000 ? ' t-elite' : pv >= 20000 ? ' t-holo' : '';
-      return `<div class="ev ${e.e || ''} k-${evKind(e)} evc${tier}" data-raw="${esc(e.text)}"><span class="cardw">${lead}</span><div class="body"><div class="t"><b>${esc(P.title)}</b></div><div class="m">${esc(P.meta)}${sc ? ` <span class="sts ${sc}">${esc(st.length > 22 ? st.slice(0, 22) + '…' : st)}</span>` : ''}</div><time>${when}</time></div>${P.badge ? `<span class="pb ${/^-/.test(P.badge) ? 'neg' : 'pos'}">${esc(P.badge)}</span>` : ''}</div>`; }
+      return `<div class="ev ${e.e || ''} k-${evKind(e)} evc${tier}" data-raw="${esc(e.text)}"><span class="cardw">${lead}</span><div class="body"><div class="t"><b>${esc(P.title)}</b></div><div class="m">${esc(P.meta)}${sc ? ` <span class="sts ${sc}">${esc(st.length > 22 ? st.slice(0, 22) + '…' : st)}</span>` : ''}</div><time>${when}</time></div>${P.badge ? `<span class="pb ${/^-/.test(P.badge) ? 'neg' : 'pos'}">${esc(P.badge)}${(() => { const by = P.st ? +String(P.meta).replace(/[^\d]/g, '') : 0; if (!(by > 0)) return ''; const r = pv / by; return `<i class="roi${r < 0.03 ? ' thin' : ''}">${r < 0.03 ? '⚠️ ' : ''}${(r * 100).toFixed(1)}%</i>`; })()}</span>` : ''}</div>`; }
     return `<div class="ev ${e.e || ''} k-${evKind(e)}">${lead}<div class="body"><div class="t">${esc(tx)}</div><time>${when}</time></div></div>`; };
 
   function render() {
@@ -855,3 +856,24 @@ window.mrCoins = () => { if (matchMedia('(prefers-reduced-motion: reduce)').matc
     const blob = await new Promise((r) => c.toBlob(r, 'image/png')); const file = new File([blob], 'mr-remote-today.png', { type: 'image/png' });
     try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Today' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     const u = URL.createObjectURL(blob), w = window.open(u, '_blank'); if (!w) { const a = document.createElement('a'); a.href = u; a.download = 'mr-remote-today.png'; a.click(); } }); }
+
+// ---- hero: faint 14-day profit line drawn behind the status ----
+(function () {
+  function draw() {
+    const h = document.getElementById('hero'); if (!h) return;
+    let D = null; try { D = JSON.parse(localStorage.getItem('mr.days') || 'null'); } catch (e) { /* bad cache */ }
+    let sv = h.querySelector('.hspark');
+    if (!D) { if (sv) sv.remove(); return; }
+    const vals = [], d = new Date(); d.setHours(12, 0, 0, 0);
+    for (let i = 13; i >= 0; i--) { const x = new Date(d); x.setDate(d.getDate() - i); const k = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); vals.push(D[k] ? +D[k].v || 0 : 0); }
+    if (vals.filter((v) => v !== 0).length < 2) { if (sv) sv.remove(); return; }
+    const W = 300, H = 60, mx = Math.max(...vals, 1), mn = Math.min(0, ...vals);
+    const pts = vals.map((v, i) => [6 + (i / 13) * (W - 12), H - 5 - ((v - mn) / (mx - mn || 1)) * (H - 12)]);
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const last = pts[pts.length - 1];
+    const html = `<defs><linearGradient id="hsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path class="ar" d="${line} L${W} ${H} L0 ${H} Z" fill="url(#hsg)"/><path class="ln" d="${line}" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.6" fill="#fff"/>`;
+    if (!sv) { sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('class', 'hspark'); sv.setAttribute('viewBox', '0 0 ' + W + ' ' + H); sv.setAttribute('preserveAspectRatio', 'none'); sv.setAttribute('aria-hidden', 'true'); h.insertBefore(sv, h.firstChild); }
+    if (sv.dataset.k !== line) { sv.dataset.k = line; sv.innerHTML = html; sv.classList.remove('in'); void sv.getBoundingClientRect(); sv.classList.add('in'); }
+  }
+  window.mrSpark = draw; setTimeout(draw, 0);
+})();
