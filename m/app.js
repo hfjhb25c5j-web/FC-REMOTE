@@ -104,12 +104,13 @@
     if (b) { const c = b.dataset.cmd; if ((c === 'stop' || c === 'reset') && !twoTap(c, 'Tap again to ' + c, b)) return; send(c); }
     const tb = e.target.closest('[data-tab]'); if (tb) showTab(tb.dataset.tab);
     const ps = e.target.closest('[data-preset]');
-    if (ps) { if (st && (st.running || st.paused)) return toast('Stop the bot first — presets load only while stopped'); if (!twoTap('ps' + ps.dataset.preset, 'Tap again to load preset "' + ps.dataset.preset + '"', ps)) return; send('preset', { name: ps.dataset.preset }); }
+    if (ps) { if (st && (st.running || st.paused)) return toast('Stop the bot first — presets load only while stopped'); if (!twoTap('ps' + ps.dataset.preset, 'Tap again to load preset "' + ps.dataset.preset + '"', ps)) return; send('preset', { name: ps.dataset.preset }); if (ps.closest('#presetsLive')) setTimeout(() => { $('presetPick').hidden = true; $('presetTile').classList.remove('open'); }, 1200); }
     const p = e.target.closest('[data-prof]');
     if (p) { if (st && (st.running || st.paused)) return toast('Stop the bot first — profiles change only while stopped'); if (!twoTap('p' + p.dataset.prof, 'Tap again to switch to ' + p.querySelector('.n').textContent, p)) return; send('profile', { key: p.dataset.prof }); }
   });
   const num = (v) => { const s = String(v).trim().toUpperCase().replace(/,/g, ''); const m = s.match(/^([\d.]+)\s*([KM]?)$/); return m ? Math.round(+m[1] * (m[2] === 'M' ? 1e6 : m[2] === 'K' ? 1e3 : 1)) : NaN; };
   // edit the Buy Now range right from Live
+  $('presetTile').onclick = () => { const p = $('presetPick'), o = p.hidden; p.hidden = !o; $('presetTile').classList.toggle('open', o); if (o && st && (st.running || st.paused)) toast('The bot is running — stop it to load another preset'); };
   $('rangeTile').onclick = () => {
     if (st && (st.running || st.paused)) return toast('Stop the bot first — the range can only be changed while it is stopped');
     const ed = $('rangeEd'); ed.hidden = !ed.hidden; if (ed.hidden) return;
@@ -729,6 +730,7 @@
       const act = s.profile && s.profile.preset, pv = s.presetVals || {};
       const html = s.presets.map((n) => `<button class="chip${n === act ? ' on' : ''}" data-preset="${esc(n)}"><span style="flex:1;min-width:0"><span class="n">${esc(n)}</span>${pv[n] ? mLines([pv[n].wait, pv[n].cycle, pv[n].pause]) : '<span class="d">Values show after it is loaded once</span>'}</span><span class="ck"></span></button>`).join('');
       if ($('presets').dataset.h !== html) { $('presets').innerHTML = html; $('presets').dataset.h = html; }
+      if ($('presetsLive').dataset.h !== html) { $('presetsLive').innerHTML = html; $('presetsLive').dataset.h = html; }
     }
     $('profNote').innerHTML = s.profile && s.profile.wait ? '<span class="n" style="color:var(--tx)">In the bot now (Settings → Auto Buyer)' + (s.profile.readAt ? ' · read ' + new Date(s.profile.readAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') + '</span>' + mLines([s.profile.wait, s.profile.cycle, s.profile.pause]) : 'Not read yet — the values are read from the bot\'s Settings the next time the Web App loads while the bot is stopped.';
     if (s.chain && document.activeElement !== $('chCool')) $('chCool').value = s.chain.coolMin || 30;
