@@ -525,6 +525,31 @@
       + [['Status', esc(r.status)], ['Buy Now price', fmt(r.buy)], ['Potential profit (bot)', '+' + fmt(r.profit)], ['Found', r.t ? new Date(r.t).toLocaleString() : '—'], ['Sold for', sale ? fmt(sale.sold) : 'not yet'], ['Real profit', sale ? `<b class="${sale.net >= 0 ? 'pos' : 'neg'}">${sale.net >= 0 ? '+' : ''}${fmt(sale.net)}</b>` : '—']].map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
     $('sheet').hidden = false;
   }, true);
+  // ---- tap Real profit / Daily Profit: today's list behind the number ----
+  const d0t = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const sgn = (v) => (v >= 0 ? '+' : '') + fmt(v);
+  function todaySheet(title, sub, rows, total, empty) {
+    $('sheetBody').innerHTML = `<div class="tsh"><div class="tsh-h"><span>${esc(title)}</span><b class="num ${total < 0 ? 'neg' : 'pos'}">${sgn(total)}</b><small>${esc(sub)}</small></div>`
+      + (rows.length ? `<div class="tsh-l">${rows.join('')}</div>` : `<div class="empty">${esc(empty)}</div>`) + '</div>';
+    $('sheet').hidden = false;
+  }
+  const tRow = (img, name, line, val, pct, t, i) => `<div class="tsr" style="animation-delay:${Math.min(i, 12) * 35}ms">${img ? `<img src="${esc(img)}" referrerpolicy="no-referrer" alt="" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'tsr-ph',textContent:'⚽'}))">` : '<i class="tsr-ph">⚽</i>'}<div class="tsr-m"><b>${esc(name)}</b><span>${line}</span></div><div class="tsr-v"><b class="num ${val < 0 ? 'neg' : 'pos'}">${sgn(val)}</b><span>${pct}${t ? ' · ' + hm(t) : ''}</span></div></div>`;
+  function openRealToday() {
+    const t0 = d0t(), sl = (salesCache || []).filter((x) => x.t >= t0 && x.net != null).sort((a, b) => b.t - a.t);
+    const tot = sl.reduce((a, x) => a + x.net, 0);
+    const rows = sl.map((x, i) => tRow(pimg(x), x.name + (x.rating ? ' (' + x.rating + ')' : ''), `${fmt(x.bought)} → ${fmt(x.bid)}`, x.net, x.bought > 0 ? (x.net / x.bought * 100).toFixed(1) + '%' : '', x.t, i));
+    const live = st && st.sales ? st.sales.net : null;
+    todaySheet('Real profit today', `${sl.length} sold · after 5% EA tax` + (live != null && live !== tot ? ' · list from the last Transfer list read' : ''), rows, sl.length ? tot : (live || 0), 'No sales loaded for today yet. Open Bot → Transfer list to read them.');
+  }
+  function openDailyEst() {
+    const t0 = d0t(), dl = ((dealsData && dealsData.rows) || []).filter((r) => /WON/i.test(r.status || '') && r.t >= t0).sort((a, b) => b.t - a.t);
+    const tot = dl.reduce((a, r) => a + (+r.profit || 0), 0);
+    const rows = dl.map((r, i) => { const pr = +r.profit || 0, q = r.buy > 0 ? pr / r.buy : null; return tRow(r.img, r.name, `bought ${fmt(r.buy)}`, pr, q != null ? (q < 0.03 ? '⚠️ ' : '') + (q * 100).toFixed(1) + '%' : '', r.t, i); });
+    todaySheet('Daily Profit · bot estimate', `${dl.length} bought today · expected, not sold yet`, rows, dl.length ? tot : (+String($('daily').textContent).replace(/[^\d-]/g, '') || 0), 'No purchases today in the deals list yet. Tap Deals to refresh it.');
+  }
+  { const rp = $('realP').closest('.t2-top > div'), dp = document.querySelector('.t2-r.dp');
+    [[rp, openRealToday], [dp, openDailyEst]].forEach(([el, fn]) => { if (!el) return; el.classList.add('tapme'); el.setAttribute('role', 'button'); el.addEventListener('click', fn); }); }
   $('sheetClose').onclick = () => ($('sheet').hidden = true);
   $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') $('sheet').hidden = true; });
   // ---- pull to refresh ----
