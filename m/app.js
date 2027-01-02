@@ -404,6 +404,7 @@
   }
   function drawPile(p, sl) {
     pileData = p; salesCache = sl; ls.set('mr.sales', sl);
+    if (window.mrRealOpen && !$('sheet').hidden) window.mrRealOpen(true);
     drawRecords();
     drawDays();
     const active = (p.items || []).filter((x) => x.ts === 'active'), sold = (p.items || []).filter((x) => x.ts === 'closed' && x.bid > 0), expired = (p.items || []).filter((x) => x.ts === 'expired');
@@ -530,18 +531,22 @@
   const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const sgn = (v) => (v >= 0 ? '+' : '') + fmt(v);
   function todaySheet(title, sub, rows, total, empty) {
-    $('sheetBody').innerHTML = `<div class="tsh"><div class="tsh-h"><span>${esc(title)}</span><b class="num ${total < 0 ? 'neg' : 'pos'}">${sgn(total)}</b><small>${esc(sub)}</small></div>`
+    $('sheetBody').innerHTML = `<div class="tsh${title.startsWith('Real') ? ' tsh-real' : ''}"><div class="tsh-h"><span>${esc(title)}</span><b class="num ${total < 0 ? 'neg' : 'pos'}">${sgn(total)}</b><small>${esc(sub)}</small></div>`
       + (rows.length ? `<div class="tsh-l">${rows.join('')}</div>` : `<div class="empty">${esc(empty)}</div>`) + '</div>';
     $('sheet').hidden = false;
   }
   const tRow = (img, name, line, val, pct, t, i) => `<div class="tsr" style="animation-delay:${Math.min(i, 12) * 35}ms">${img ? `<img src="${esc(img)}" referrerpolicy="no-referrer" alt="" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'tsr-ph',textContent:'⚽'}))">` : '<i class="tsr-ph">⚽</i>'}<div class="tsr-m"><b>${esc(name)}</b><span>${line}</span></div><div class="tsr-v"><b class="num ${val < 0 ? 'neg' : 'pos'}">${sgn(val)}</b><span>${pct}${t ? ' · ' + hm(t) : ''}</span></div></div>`;
-  function openRealToday() {
+  let realAsked = 0;
+  function openRealToday(fromPile) {
     const t0 = d0t(), sl = (salesCache || []).filter((x) => x.t >= t0 && x.net != null).sort((a, b) => b.t - a.t);
     const tot = sl.reduce((a, x) => a + x.net, 0);
     const rows = sl.map((x, i) => tRow(pimg(x), x.name + (x.rating ? ' (' + x.rating + ')' : ''), `${fmt(x.bought)} → ${fmt(x.bid)}`, x.net, x.bought > 0 ? (x.net / x.bought * 100).toFixed(1) + '%' : '', x.t, i));
     const live = st && st.sales ? st.sales.net : null;
-    todaySheet('Real profit today', `${sl.length} sold · after 5% EA tax` + (live != null && live !== tot ? ' · list from the last Transfer list read' : ''), rows, sl.length ? tot : (live || 0), 'No sales loaded for today yet. Open Bot → Transfer list to read them.');
+    const stale = live != null && live !== tot, ask = stale && fromPile !== true && Date.now() - realAsked > 60000;
+    if (ask) { realAsked = Date.now(); $('pileBtn').click(); }
+    todaySheet('Real profit today', `${sl.length} sold · after 5% EA tax` + (ask ? ' · reading today\'s sales…' : stale ? ' · list from the last Transfer list read' : ''), rows, sl.length && !stale ? tot : (live != null ? live : tot), ask ? 'Reading today\'s sales from the PC…' : 'No sales loaded for today yet. Open Bot → Transfer list to read them.');
   }
+  window.mrRealOpen = (x) => { if ($('sheetBody').querySelector('.tsh-real')) openRealToday(x); };
   function openDailyEst() {
     const t0 = d0t(), dl = ((dealsData && dealsData.rows) || []).filter((r) => /WON/i.test(r.status || '') && r.t >= t0).sort((a, b) => b.t - a.t);
     const tot = dl.reduce((a, r) => a + (+r.profit || 0), 0);
@@ -549,7 +554,7 @@
     todaySheet('Daily Profit · bot estimate', `${dl.length} bought today · expected, not sold yet`, rows, dl.length ? tot : (+String($('daily').textContent).replace(/[^\d-]/g, '') || 0), 'No purchases today in the deals list yet. Tap Deals to refresh it.');
   }
   { const rp = $('realP').closest('.t2-top > div'), dp = document.querySelector('.t2-r.dp');
-    [[rp, openRealToday], [dp, openDailyEst]].forEach(([el, fn]) => { if (!el) return; el.classList.add('tapme'); el.setAttribute('role', 'button'); el.addEventListener('click', fn); }); }
+    [[rp, () => openRealToday()], [dp, openDailyEst]].forEach(([el, fn]) => { if (!el) return; el.classList.add('tapme'); el.setAttribute('role', 'button'); el.addEventListener('click', fn); }); }
   $('sheetClose').onclick = () => ($('sheet').hidden = true);
   $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') $('sheet').hidden = true; });
   // ---- pull to refresh ----
