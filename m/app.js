@@ -540,7 +540,7 @@
   function openRealToday(fromPile) {
     const t0 = d0t(), sl = (salesCache || []).filter((x) => x.t >= t0 && x.net != null).sort((a, b) => b.t - a.t);
     const tot = sl.reduce((a, x) => a + x.net, 0);
-    const rows = sl.map((x, i) => tRow(pimg(x), x.name + (x.rating ? ' (' + x.rating + ')' : ''), `${fmt(x.bought)} → ${fmt(x.bid)}`, x.net, x.bought > 0 ? (x.net / x.bought * 100).toFixed(1) + '%' : '', x.t, i));
+    const rows = sl.map((x, i) => tRow(pimg(x), x.name + (x.rating ? ' (' + x.rating + ')' : ''), `${fmt(x.bought)} → ${fmt(x.sold != null ? x.sold : x.bid)}`, x.net, x.bought > 0 ? (x.net / x.bought * 100).toFixed(1) + '%' : '', x.t, i));
     const live = st && st.sales ? st.sales.net : null;
     const stale = live != null && live !== tot, ask = stale && fromPile !== true && Date.now() - realAsked > 60000;
     if (ask) { realAsked = Date.now(); $('pileBtn').click(); }
